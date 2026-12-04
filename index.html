@@ -148,6 +148,8 @@ function cantoVoice(){const v=(window.speechSynthesis&&speechSynthesis.getVoices
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{VC=cantoVoice()};
 function sp(t){return t.replace(/🔴|🟡|🟢/g,m=>({"🔴":"紅燈，","🟡":"黃燈，","🟢":"綠燈，"})[m]).replace(/GLP-1/gi,"G L P 1").replace(/\bGI\b/g,"G I").replace(/[()（）]/g,"，").replace(/[^\u4e00-\u9fa5A-Za-z0-9，。：、%.,:\s]/g,"").replace(/\s+/g," ")}
 function say(t){if(!S.voice||!window.speechSynthesis)return;try{if(S.lang=="en")t=trs(t);speechSynthesis.cancel();const en=S.lang=="en",v=en?null:(VC||cantoVoice());(sp(t).match(/[^。！？\n]+[。！？]?/g)||[]).filter(x=>x.trim()).forEach(x=>{const u=new SpeechSynthesisUtterance(x);u.lang=en?"en-US":"zh-HK";if(v)u.voice=v;u.rate=en?.95:.82;u.pitch=1;u.volume=1;speechSynthesis.speak(u)})}catch(e){}}
+const spkI=()=>S.voice?"🔊":"🔇",spkL=()=>S.voice?"讀出嚟":"已靜音，撳一下開聲";
+function voiceOn(){if(!S.voice){S.voice=1;save();render();toast("🔊 已開聲")}}
 function go(t){tab=t;resetScroll=1;hap();render()}
 function render(){
 document.documentElement.style.setProperty("--fs",S.role=="care"&&S.done?"17px":[18,21,25][S.sz]+"px");$("#v").className=!S.done||(S.role!="care"&&tab=="pill")?"fx":"";
@@ -213,7 +215,7 @@ function sheet(html,opt={}){const o=$("#ov");o.className="show";o.innerHTML=`<di
 function closeOv(){const o=$("#ov");o.className="";o.innerHTML=""}
 function steps(n,of){return `<div class="steps">${Array.from({length:of},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</div><div class="stepn">第 ${n} 步，共 ${of} 步</div>`}
 const full=html=>{const o=$("#ov");o.className="show";o.innerHTML=`<div class="full" role="dialog" aria-modal="true">${html}</div>`};
-function topBar(back,read,help){return `<div class="top">${back?`<button class="nback" onclick="U.batch=[];U.res=[];unclear=0;go('home')" data-say="返首頁">‹ 返首頁</button>`:"<span></span>"}<span class="hb">${read?`<button class="spk" aria-label="讀出嚟" onclick="${read}">🔊</button>`:""}${help?`<button class="spk" aria-label="呢頁點用" onclick="${help}">❓</button>`:""}</span></div>`}
+function topBar(back,read,help){return `<div class="top">${back?`<button class="nback" onclick="U.batch=[];U.res=[];unclear=0;go('home')" data-say="返首頁">‹ 返首頁</button>`:"<span></span>"}<span class="hb">${read?`<button class="spk" aria-label="${spkL()}" onclick="voiceOn();${read}">${spkI()}</button>`:""}${help?`<button class="spk" aria-label="呢頁點用" onclick="${help}">💡</button>`:""}</span></div>`}
 function snooze(t){closeOv();clearTimeout(snz[t]);snz[t]=setTimeout(()=>due(t),6e5);toast("10 分鐘後再提你")}
 /* ================= 智膳 安藥盒 修改（按 2026-11 會議結論）================= */
 if(!S.ec||typeof S.ec!="object")S.ec={name:"",phone:""};
@@ -237,7 +239,10 @@ kc:{高:["y","熱量高，食多會加重心臟同血管負擔"],中:["g","熱�
 ch:{很高:["r","膽固醇好高，會令血管容易塞，唔好食"],高:["y","膽固醇高，一星期最多一兩次"],中:["g","膽固醇中等，唔好食太多"],低:["g","膽固醇低"]}};
 const CI={gout:["pu"],dm:["gi"],chol:["ch"],hbp:[]};
 const ALG={peanut:["peanut","花生"],egg:["egg","雞蛋"],gluten:["gluten","麩質（小麥製品）"]};
-const LTX={r:["🔴","紅燈","唔建議你食"],y:["🟡","黃燈","可以食少少"],g:["🟢","綠燈","可以食"]};
+const LTX={r:["🔴","紅燈","食少少"],y:["🟡","黃燈","揀嚟食"],g:["🟢","綠燈","放心食"]};
+/* 過敏係紅燈都唔可以「食少少」：有致敏原就一律講「唔好食」 */
+const algRed=a=>a.rows.some(r=>r.c=="r"&&(r.n=="致敏原"||/過敏/.test(r.n)));
+const vtx=a=>algRed(a)?"唔好食":LTX[a.w][2];
 
 /* ---------- 📚 資料庫配對：食物名（≥2字）喺餸名入面就算；1個字嘅別名要完全一樣 ---------- */
 const NZ=s=>String(s||"").toLowerCase().replace(/鷄/g,"雞").replace(/[\s（）()／/、，,·・]/g,"");
@@ -346,15 +351,14 @@ try{const j=await aiJSON([{role:"user",content:foodPrompt(q)}]);if(isNo(j.food)|
 
 /* ---------- 結果頁：每碟都顯示指標等級＋具體影響 ---------- */
 function resultView(){const R=U.res.map((x,k)=>({...x,k,f:FOODS[x.i],a:assess(FOODS[x.i])})),w=R.some(x=>x.a.w=="r")?"r":R.some(x=>x.a.w=="y")?"y":"g",K={r:"bad",y:"warn",g:"ok"};
-return `${topBar(1,"sayResult()","foodHelp()")}<div class="center"><div class="lamp ${w}" aria-hidden="true">${({r:"✕",y:"!",g:"✓"})[w]}</div><h1>${LTX[w][1]}：${LTX[w][2]}</h1>${R.length>1?`<p class="sub">${R.length} 碟餸，以風險最高嗰碟為準</p>`:""}</div>
+return `${topBar(1,"sayResult()","foodHelp()")}<div class="center"><div class="lamp ${w}" aria-hidden="true">${({r:"✕",y:"!",g:"✓"})[w]}</div><h1 style="font-size:2.6em">${R.some(x=>x.a.w=="r"&&algRed(x.a))?"唔好食":LTX[w][2]}</h1>${R.length>1?`<p class="sub">${R.length} 碟餸，以風險最高嗰碟為準</p>`:""}</div>
 ${R.map(dishCard).join("")}
 <button class="cta blue" onclick="detailSheet()">📊 睇食物詳細指標</button>
 <button class="cta" onclick="U.batch=[];U.res=[];go('home')">知道喇</button>
 <div style="display:flex"><button class="link" onclick="shareCare()">📲 話畀屋企人知</button><button class="link" onclick="U.batch=[];U.res=[];go('diet')">📸 再影過</button></div>
 <p class="hint">📚 標示嘅提示來自資料庫（${DB.f.length} 樣食物、${DB.d.length} 條藥物規則，來源見「詳細指標」）。⚠️ 嘌呤／GI／熱量／膽固醇分級係草稿標準，待營養師及醫生審核。建議只供參考，唔可以代替醫生或藥劑師意見。</p>`}
 function dishCard(x){const a=x.a,C={r:"var(--r)",y:"var(--w)",g:"var(--g)","":"var(--m)"};
-return `<div class="card" style="border-left:10px solid ${C[a.w]}"><div class="row" style="gap:12px">${x.ph?`<img src="${x.ph}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:`<span style="font-size:2.4em">${x.f.e}</span>`}<div style="flex:1"><b style="font-size:1.25em">${esc(x.f.n)}</b>${x.sim?`<br><small>示範識別（隨機配對）</small>`:""}${x.f.dbonly?`<br><span class="aib db">📚 資料庫查詢</span>`:x.f.ai||x.ai?`<br><span class="aib">🤖 AI 識別${x.f.ai?"・數值係估算":""}</span>`:""}${(x.f.ing||[]).length?`<br><small>AI 對應資料庫：${x.f.ing.map(esc).join("、")}</small>`:""}${x.ph||x.f.ai?`<br><button class="link" style="display:inline;width:auto;padding:4px 0;font-size:.85em" onclick="U.fix=${x.k};nameSheet()">唔係呢樣？改</button>`:""}</div><span class="badge ${a.w=="g"?"":a.w}" style="font-size:1em;padding:6px 12px">${LTX[a.w][1]}</span></div>
-<p style="font-weight:900;font-size:1.15em;margin:10px 0 4px;color:${C[a.w]}">${LTX[a.w][2]}</p>
+return `<div class="card" style="border-left:10px solid ${C[a.w]}"><div class="row" style="gap:12px">${x.ph?`<img src="${x.ph}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:`<span style="font-size:2.4em">${x.f.e}</span>`}<div style="flex:1"><b style="font-size:1.25em">${esc(x.f.n)}</b>${x.sim?`<br><small>示範識別（隨機配對）</small>`:""}${x.f.dbonly?`<br><span class="aib db">📚 資料庫查詢</span>`:x.f.ai||x.ai?`<br><span class="aib">🤖 AI 識別${x.f.ai?"・數值係估算":""}</span>`:""}${(x.f.ing||[]).length?`<br><small>AI 對應資料庫：${x.f.ing.map(esc).join("、")}</small>`:""}${x.ph||x.f.ai?`<br><button class="link" style="display:inline;width:auto;padding:4px 0;font-size:.85em" onclick="U.fix=${x.k};nameSheet()">唔係呢樣？改</button>`:""}</div><span class="badge ${a.w=="g"?"":a.w}" style="font-size:1em;padding:6px 12px">${vtx(a)}</span></div>
 ${a.rows.length||a.notes.length?`<div class="list" style="margin-top:8px">${a.rows.map(r=>`<div class="nr"><span class="ld ${r.c}"></span><span class="m">${r.n}<small>${esc(r.t)}</small></span><span class="badge ${r.c==""?"m":r.c=="g"?"":r.c}">${esc(r.lv)}</span></div>`).join("")}${a.notes.map(n=>`<div class="nr"><span class="ld ${n[0]}"></span><span class="m" style="font-weight:600;font-size:.9em">${esc(n[1])}</span></div>`).join("")}</div>`:""}</div>`}
 function detailSheet(){sheet(`<h1>食物詳細指標</h1><p class="hint">分級係<b>草稿標準，待營養師及醫生審核</b>，未係正式專業標準。</p>
 ${U.res.some(x=>FOODS[x.i].ai&&!FOODS[x.i].dbonly)?`<div class="tip">🤖 有「AI 估算」嘅數值係 AI 估出嚟，分級再由 App 按下面草稿標準計，準確度未經驗證。</div>`:""}
@@ -362,16 +366,20 @@ ${U.res.map(x=>{const f=FOODS[x.i],L=f.lv||{};return `<div class="card"><b style
 ${(()=>{const ks=new Set();U.res.forEach(x=>{const f=FOODS[x.i];dbRows(f).forEach(r=>ks.add(r[6]));dbDrug(f).forEach(o=>ks.add(o.d[8]))});return ks.size?`<h2>📚 資料庫來源</h2><div class="list">${[...ks].map(k=>`<div class="nr"><a class="m srcl" href="${DB.s[k][1]}" target="_blank" rel="noopener">${esc(DB.s[k][0])} ↗</a></div>`).join("")}</div>`:""})()}
 <h2>分級點樣分（草稿）</h2><div class="list">${Object.values(GRADE).map(g=>`<div class="nr"><span class="m">${g.n}${g.u?`<small>${g.u}</small>`:""}</span><small>${g.r}</small></div>`).join("")}</div>
 <button class="cta blue" onclick="closeOv()">明白</button>`)}
-function sayResult(){const R=U.res.map(x=>({f:FOODS[x.i],a:assess(FOODS[x.i])}));say(R.map(x=>`${x.f.n}，${LTX[x.a.w][1]}，${LTX[x.a.w][2]}。${x.a.rows.filter(r=>r.c&&r.c!="g").map(r=>r.n+r.lv+"，"+r.t).join("。")}`).join("。")+"。")}
+function sayResult(){const R=U.res.map(x=>({f:FOODS[x.i],a:assess(FOODS[x.i])}));say(R.map(x=>`${x.f.n}，${LTX[x.a.w][1]}，${vtx(x.a)}。${x.a.rows.filter(r=>r.c&&r.c!="g").map(r=>r.n+r.lv+"，"+r.t).join("。")}`).join("。")+"。")}
 function shareCare(){U.res.forEach(x=>S.share.push({d:dd(),t:new Date().toTimeString().slice(0,5),n:FOODS[x.i].n,w:assess(FOODS[x.i]).w}));S.share=S.share.slice(-10);sv("✓ 已經話畀屋企人知");say("已經話畀屋企人知喇。")}
 
 /* ---------- 藥物：每隻藥有自己嘅次數同時段；針劑只做時間提醒 ---------- */
-const FR=[["d1","每日 1 次",[0]],["d2","每日 2 次",[0,2]],["d3","每日 3 次",[0,1,2]],["bed","睡前 1 次",[3]],["w1","每星期 1 次",[0]]];
+const FR=[["d1","每日 1 次",[0]],["d2","每日 2 次",[0,2]],["d3","每日 3 次",[0,1,2]],["d4","每日 4 次",[0,1,2,3]],["am","每朝 1 次",[0]],["pm","每晚 1 次",[2]],
+["bed","睡前 1 次",[3]],["qd","隔幾日 1 次",[0]],["w1","每星期 1 次",[0]],["qh","每隔幾個鐘",[0,1,2,3]],["dx","每日 5–8 次",[0,1,2,3]]];
+const FR_MAIN=["d1","d2","d3","d4","am","pm"];/* 常用：直接擺出嚟；其餘喺「其他」入面揀 */
+const dayN=d=>Math.floor(new Date(new Date(d).toDateString())/864e5);
+const qhSlots=h=>[0,1,2,3].slice(0,Math.max(1,Math.min(4,Math.floor(24/h))));
 const UNITS=["mg","mcg","g","ml","IU","粒","片"];
 const WD="日一二三四五六";
 const isInj=m=>m.f=="針劑"||mu(m)=="控糖針";            // 針劑：唔接藥盒聯動
 const slotsOf=m=>Array.isArray(m.sl)?m.sl:S.times.map((_,i)=>i); // 舊資料冇設次數：當每個食藥時間都要食
-const medsAt=i=>S.meds.filter(m=>slotsOf(m).includes(i)&&(m.fr!="w1"||+m.wd==new Date().getDay()));
+const medsAt=i=>S.meds.filter(m=>slotsOf(m).includes(i)&&(m.fr!="w1"||+m.wd==new Date().getDay())&&(m.fr!="qd"||((dayN(new Date())-dayN(m.st||new Date()))%(+m.nd||2)+(+m.nd||2))%(+m.nd||2)==0));
 const boxAt=i=>medsAt(i).filter(m=>!isInj(m)),injAt=i=>medsAt(i).filter(isInj);
 const tIdx=t=>S.times.findIndex(x=>x.t==t);
 const ons=()=>S.times.filter((t,i)=>t.on&&(!S.meds.length||medsAt(i).length));
@@ -382,13 +390,13 @@ const boxSlots=()=>ons().filter(t=>!S.meds.length||boxAt(tIdx(t.t)).length);
 const nextBox=()=>boxSlots().find(t=>!boxDone(t.t));
 const injToday=()=>ons().filter(t=>injAt(tIdx(t.t)).length);
 const doseStr=m=>m.dn!==undefined&&m.dn!==""?m.dn+(m.du||""):(m.d||"");
-const frLabel=m=>m.fr?(FR.find(x=>x[0]==m.fr)||[0,""])[1]+(m.fr=="w1"?"（星期"+WD[+m.wd||0]+"）":""):"每個食藥時間";
+const frLabel=m=>!m.fr?"每個食藥時間":m.fr=="qh"?`每 ${m.nh||6} 個鐘 1 次`:m.fr=="dx"?`每日 ${m.nx||5} 次`:m.fr=="qd"?(+m.nd||2)==2?"隔日 1 次":`每 ${m.nd} 日 1 次`:(FR.find(x=>x[0]==m.fr)||[0,""])[1]+(m.fr=="w1"?"（星期"+WD[+m.wd||0]+"）":"");
 const medPills=(list=S.meds)=>list.length?list.map(m=>`<span class="pill"><span class="dot"></span>${isInj(m)?"💉 ":""}${esc(mu(m))}${doseStr(m)?` <em>${esc(doseStr(m))}</em>`:""}${m.lk?` <em>${esc(m.lk)}</em>`:""}</span>`).join(""):`<p class="hint">未有藥物，請屋企人幫手加</p>`;
 function prog(){const b=boxSlots(),j=injToday();return[b.filter(t=>boxDone(t.t)).length+j.filter(t=>injDone(t.t)).length,b.length+j.length]}
 const lateOf=t=>{const d=new Date();return d.getHours()*60+d.getMinutes()-(+t.slice(0,2)*60+ +t.slice(3))>60};
 
 function home(){const nx=nextT(),d=new Date(),h=d.getHours(),g=h<12?["早晨呀","☀️"]:h<18?["午安呀","🌤️"]:["晚上好呀","🌙"],[n,tot]=prog();
-return`<div class="hh"><span class="date">${d.getMonth()+1}月${d.getDate()}日 星期${WD[d.getDay()]}</span><span class="hb"><button class="spk" id="readb" aria-label="讀出嚟" onclick="readHome()">🔊</button><button class="spk" id="helpb" aria-label="教我點用" onclick="tour(0)">❓</button></span></div>
+return`<div class="hh"><span class="date">${d.getMonth()+1}月${d.getDate()}日 星期${WD[d.getDay()]}</span><span class="hb"><button class="spk" id="readb" aria-label="${spkL()}" onclick="voiceOn();readHome()">${spkI()}</button><button class="spk" id="helpb" aria-label="教我點用" onclick="tour(0)">💡</button></span></div>
 <h1 style="font-size:2.5em;margin-top:2vh">${g[0]}${S.nick?`，<br>${esc(S.nick)}`:""}！${g[1]}</h1><p class="sub" id="nextc" style="font-size:1.25em">${nx?`下餐食藥：${nx.l} ${hz(nx.t)}`:"今日啲藥食晒喇 ✅"}${tot?`<br><small>今日食咗 ${n} / ${tot} 次</small>`:""}</p>
 <button class="big" id="bFood" onclick="U.batch=[];U.res=[];busy=0;unclear=0;go('diet')"><span>🍲</span>食得醒D</button>
 <button class="big b" id="bMed" onclick="go('pill')"><span>💊</span>夠鐘食藥</button>
@@ -482,11 +490,11 @@ function medEntry(from,msg){U.from=from;sheet(`<h1>點樣加藥？</h1><p class=
 const OCRS=[{n:"Amlodipine",dn:5,du:"mg",fr:"d1"},{n:"Metformin",dn:500,du:"mg",fr:"d2"},{n:"Allopurinol",dn:100,du:"mg",fr:"d1"}];let OCRi=0;
 const MEDP=`呢張係藥盒或者藥袋標籤。只抄標籤上面寫明嘅資料，唔好估，睇唔清就填 null。只回覆一個 JSON object，格式同下面例子一樣（例子數值只係示範）：
 {"n":"Metformin","dn":500,"du":"mg","fr":"d2","lk":"白色圓粒","u":"降糖藥"}
-欄位意思：n＝藥名（照標籤寫，英文學名優先）；dn＝每次劑量數字；du＝mg、mcg、g、ml、IU、粒、片 其中一個；fr＝d1（每日1次）、d2（每日2次）、d3（每日3次）、bed（睡前1次）、w1（每星期1次）其中一個，標籤冇寫就 null；lk＝藥物外觀（標籤有寫先填，冇就 ""）；u＝用途類別，例如 降血壓藥、降糖藥、痛風藥、降膽固醇藥、控糖針，唔肯定就 ""。`;
+欄位意思：n＝藥名（照標籤寫，英文學名優先）；dn＝每次劑量數字；du＝mg、mcg、g、ml、IU、粒、片 其中一個；fr＝d1（每日1次）、d2（每日2次）、d3（每日3次）、d4（每日4次）、am（每朝1次）、pm（每晚1次）、bed（睡前1次）、qd（隔日1次）、w1（每星期1次）其中一個，標籤冇寫就 null；lk＝藥物外觀（標籤有寫先填，冇就 ""）；u＝用途類別，例如 降血壓藥、降糖藥、痛風藥、降膽固醇藥、控糖針，唔肯定就 ""。`;
 async function ocrMed(inp){const f=inp.files&&inp.files[0];if(!f)return;const AI=aiOn();sheet(`<div class="center" style="font-size:3em;margin-top:10px">${AI?"🤖":"🔍"}</div><h1 class="center">${AI?"AI 讀緊藥盒標籤…":"識別緊藥盒標籤…"}</h1><p class="lead center">藥名、劑量、食幾多次</p>`,{lock:1});
 if(!AI)return setTimeout(()=>medForm({...OCRS[OCRi++%OCRS.length],ocr:1}),1200);
 try{const j=await aiJSON(imgMsg(MEDP,await fileData(f)));if(!j||!j.n)return medEntry(U.from,"AI 睇唔到藥名，請影清楚啲，或者用手動錄入");
-const fr=FR.some(x=>x[0]==j.fr)?j.fr:null,du=UNITS.includes(j.du)?j.du:"mg",dn=num(j.dn),sl=(FR.find(x=>x[0]==(fr||"d1"))||FR[0])[2];
+const fr=FR.some(x=>x[0]==j.fr&&!["qh","dx"].includes(x[0]))?j.fr:null,du=UNITS.includes(j.du)?j.du:"mg",dn=num(j.dn),sl=(FR.find(x=>x[0]==(fr||"d1"))||FR[0])[2];
 medForm({n:String(j.n).trim().slice(0,60),dn:dn==null?"":dn,du,fr:fr||"d1",sl,frn:!fr,lk:String(j.lk||"").trim().slice(0,40),u:String(j.u||"").trim().slice(0,10),ocr:2})}
 catch(e){medEntry(U.from,"❌ "+e.message)}}
 function wheelColumn(values,selected,field,key){return `<div class="wheel-col" data-field="${field}" data-key="${key}" onscroll="wheelTime(this)" onscrollend="wheelTime(this)" ontouchend="wheelTime(this)"><div class="wheel-pad"></div>${values.map(v=>`<div class="wheel-item ${String(v)==String(selected)?"selected":""}" data-value="${v}">${String(v).padStart(2,"0")}</div>`).join("")}<div class="wheel-pad"></div></div>`}
@@ -498,7 +506,14 @@ function drawForm(err){const D=U.draft,auto=(MU.find(r=>r[0].test(D.n||""))||[])
 sheet(`<h1>${D.idx>=0?"改藥物資料":"藥物資料"}</h1>${D.ocr==2?`<div class="alert">🤖 AI 讀到標籤：請逐項同藥盒對一對，有錯就改，啱先儲存${D.frn?"<br><b style='color:var(--r)'>標籤上搵唔到「食幾多次」，請跟醫生指示揀</b>":""}</div>`:D.ocr?`<div class="alert">📷 已識別（示範）：請檢查，有錯就改，啱先儲存</div>`:""}
 <div class="field"><b>藥名 *</b><input id="mn" value="${esc(D.n)}" placeholder="例如：Metformin" oninput="U.draft.n=this.value"${err?' style="border-color:var(--r)"':""}>${err?`<small style="color:var(--r)">請填藥名</small>`:""}</div>
 <div class="field"><b>劑量（選填）</b><div style="display:flex;gap:8px"><input id="dn" type="number" inputmode="decimal" min="0" step="any" value="${esc(D.dn)}" placeholder="數字" oninput="U.draft.dn=this.value" style="flex:1.3"><select id="du" aria-label="單位" onchange="U.draft.du=this.value" style="flex:1">${UNITS.map(u=>`<option ${D.du==u?"selected":""}>${u}</option>`).join("")}</select></div></div>
-<div class="field"><b>食幾多次</b><div class="seg g3">${FR.map(x=>`<button class="${D.fr==x[0]?"on":""}" onclick="U.draft.fr='${x[0]}';U.draft.sl=${JSON.stringify(x[2])};drawForm()">${x[1]}</button>`).join("")}</div><p class="hint">選好次數後，可以逐個設定提醒時間</p>${(FR.find(x=>x[0]==D.fr)||FR[0])[2].map(slot=>`<div class="field"><b>${["早餐後","午餐後","晚餐後","睡前"][slot]} <span class="time-label">${S.times[slot].t}</span></b>${timeWheel(S.times[slot].t,"slot:"+slot)}</div>`).join("")}</div>
+<div class="field"><b>食幾多次</b>${(()=>{const btn=x=>`<button class="${D.fr==x[0]?"on":""}" onclick="U.draft.fr='${x[0]}';U.draft.sl=${JSON.stringify(x[0]=="qh"?qhSlots(+D.nh||6):x[2])};${FR_MAIN.includes(x[0])?"U.draft.oth=0;":""}drawForm()">${x[1]}</button>`,oth=D.oth||!FR_MAIN.includes(D.fr);
+return `<div class="seg g3">${FR.filter(x=>FR_MAIN.includes(x[0])).map(btn).join("")}</div>
+<button class="link" style="padding:10px 4px;text-align:left" onclick="U.draft.oth=${oth?0:1};drawForm()">${oth?"▾":"▸"} 其他（隔日、每隔幾個鐘、睡前、每星期…）</button>
+${oth?`<div class="seg g3">${FR.filter(x=>!FR_MAIN.includes(x[0])).map(btn).join("")}</div>`:""}
+${D.fr=="qd"?`<div class="field"><b>隔幾多日食一次</b><div class="seg g3">${[2,3,4,5,6,7].map(n=>`<button class="${(+D.nd||2)==n?"on":""}" onclick="U.draft.nd=${n};drawForm()">${n==2?"隔日":"每 "+n+" 日"}</button>`).join("")}</div></div>`:""}
+${D.fr=="qh"?`<div class="field"><b>每隔幾多個鐘</b><div class="seg g3">${[4,6,8,12].map(n=>`<button class="${(+D.nh||6)==n?"on":""}" onclick="U.draft.nh=${n};U.draft.sl=${JSON.stringify(qhSlots(n))};drawForm()">每 ${n} 個鐘</button>`).join("")}</div></div>`:""}
+${D.fr=="dx"?`<div class="field"><b>每日幾多次</b><div class="seg g3">${[5,6,7,8].map(n=>`<button class="${(+D.nx||5)==n?"on":""}" onclick="U.draft.nx=${n};drawForm()">${n} 次</button>`).join("")}</div></div>`:""}
+${(D.fr=="dx"||(D.fr=="qh"&&24/(+D.nh||6)>4))?`<div class="tip">📦 藥盒得 4 格：頭 4 次用藥盒提醒，其餘請照醫生指示另外食。</div>`:""}`})()}<p class="hint">選好次數後，可以逐個設定提醒時間</p>${(Array.isArray(D.sl)?D.sl:(FR.find(x=>x[0]==D.fr)||FR[0])[2]).map(slot=>`<div class="field"><b>${["早餐後","午餐後","晚餐後","睡前"][slot]} <span class="time-label">${S.times[slot].t}</span></b>${timeWheel(S.times[slot].t,"slot:"+slot)}</div>`).join("")}</div>
 ${D.fr=="w1"?`<div class="field"><b>星期幾</b><div class="seg">${[...WD].map((w,k)=>`<button class="${+D.wd==k?"on":""}" onclick="U.draft.wd=${k};drawForm()">${w}</button>`).join("")}</div></div>`:""}
 <details class="field" ${D.more?"open":""} ontoggle="U.draft.more=this.open?1:0"><summary><b style="display:inline">更多（選填）：款式、藥物外觀</b></summary>
 <div class="field"><b>款式</b><div class="seg">${["藥丸","膠囊","藥水","針劑"].map(f=>`<button class="${fv==f?"on":""}" onclick="U.draft.f='${f}';drawForm()">${f}</button>`).join("")}</div><small>針劑只會做時間提醒，唔會連藥盒</small></div>
@@ -508,6 +523,7 @@ ${D.fr=="w1"?`<div class="field"><b>星期幾</b><div class="seg">${[...WD].map(
 function saveMed(){const D=U.draft;D.n=String(D.n||"").trim();if(!D.n)return drawForm(1);
 const auto=(MU.find(r=>r[0].test(D.n))||[0,String(D.u||"").trim()||"其他藥"])[1],f=D.f||(auto=="控糖針"?"針劑":"藥丸"),fr=FR.find(x=>x[0]==D.fr)||FR[0],dn=D.dn===""||D.dn==null?"":+D.dn;
 const m={n:D.n,u:auto,f,lk:String(D.lk||"").trim(),dn,du:D.du,d:dn===""?"":dn+D.du,fr:fr[0],sl:Array.isArray(D.sl)?D.sl:fr[2],wd:+D.wd};
+if(fr[0]=="qd"){m.nd=+D.nd||2;m.st=D.st||new Date().toDateString()}if(fr[0]=="qh")m.nh=+D.nh||6;if(fr[0]=="dx")m.nx=+D.nx||5;
 if(D.idx>=0)S.meds[D.idx]=m;else S.meds.push(m);m.sl.forEach(i=>S.times[i].on=1);save();
 if(D.idx>=0){toast("✓ 已更新 "+m.n);render();return medsSheet()}
 sheet(`<div class="okc">✓</div><h1 class="center">已加入 ${esc(m.n)}</h1><p class="lead center">${frLabel(m)}${isInj(m)?"（針劑：只做時間提醒）":""}，夠鐘會提你</p><button class="cta" onclick="${U.from=="ob"?"caregiverSetup()":"closeOv();render();medsSheet()"}">完成</button><button class="link" onclick="medEntry('${U.from}')">＋ 再加一隻</button>`,{lock:1})}
@@ -517,7 +533,7 @@ function caregiverSetup(){sheet(`<div class="center" style="font-size:3em;margin
 /* ---------- 屋企人專區：睇記錄、改藥、改提醒、緊急聯絡人 ---------- */
 function medsSheet(){sheet(`<h1>藥物</h1><p class="lead">撳藥物可以改</p>${S.meds.length?`<div class="list">${S.meds.map((m,i)=>`<div class="nr"><button style="flex:1;border:0;background:none;text-align:left;padding:0;cursor:pointer" onclick="editMed(${i})"><span class="m" style="display:block">${isInj(m)?"💉 ":""}${esc(mu(m))}<small>${esc(m.n)}${doseStr(m)?" · "+esc(doseStr(m)):""} · ${esc(frLabel(m))}${m.lk?" · "+esc(m.lk):""}</small></span></button><button class="ghost" style="color:var(--r)" onclick="delMed(${i})">刪</button></div>`).join("")}</div>`:`<p class="hint">未有藥物</p>`}
 <button class="cta" onclick="medEntry('set')">＋ 加藥</button><button class="link" onclick="closeOv();render()">完成</button>`)}
-function editMed(i){const m=S.meds[i];medForm({u:m.u||"",n:m.n,dn:m.dn===undefined?(parseFloat(m.d)||""):m.dn,du:m.du||"mg",fr:m.fr||"d3",wd:m.wd===undefined?new Date().getDay():m.wd,f:m.f,lk:m.lk||""},i)}
+function editMed(i){const m=S.meds[i];medForm({u:m.u||"",nd:m.nd,nh:m.nh,nx:m.nx,st:m.st,sl:m.sl,n:m.n,dn:m.dn===undefined?(parseFloat(m.d)||""):m.dn,du:m.du||"mg",fr:m.fr||"d3",wd:m.wd===undefined?new Date().getDay():m.wd,f:m.f,lk:m.lk||""},i)}
 function delMed(i){sheet(`<h1>刪除 ${esc(S.meds[i].n)}？</h1><p class="lead">刪咗之後唔會再提呢隻藥。</p><button class="cta" style="background:var(--r);box-shadow:0 5px 0 #a8352b" onclick="S.meds.splice(${i},1);save();toast('✓ 已刪除');medsSheet()">刪除</button><button class="link" onclick="medsSheet()">唔好</button>`)}
 function rulesSheet(){const durWheel=(k,v)=>{const hours=Array.from({length:13},(_,i)=>i),minutes=Array.from({length:12},(_,i)=>String(i*5).padStart(2,"0")),hh=Math.floor(v/60),mm=String(Math.floor(v%60/5)*5).padStart(2,"0");return `<div class="wheel-wrap">${wheelColumn(hours,hh,"hour",k)}<span class="wheel-unit">小時</span>${wheelColumn(minutes,mm,"minute",k)}<span class="wheel-unit">分鐘</span></div><div class="wheel-caption">上下滑動設定提醒間隔</div>`};
 sheet(`<h1>提醒規則</h1><div class="field"><b>提早幾耐提醒</b><div class="duration-label">${durationLabel(S.pre)}</div>${durWheel("pre",S.pre)}</div>
@@ -531,7 +547,7 @@ function ecSheet(){const E=U.ecd;sheet(`<h1>緊急聯絡人</h1><p class="lead">
 /* ---------- 屋企人專區：總覽／服藥記錄／飲食記錄／設定（參考智膳 v2.3） ---------- */
 const TABS=[["sum","🏠","總覽"],["mrec","💊","服藥記錄"],["drec","🍲","飲食記錄"],["set","⚙️","設定"]];
 const BAND={sum:["🏠","總覽","一眼睇晒今日食藥同飲食"],mrec:["💊","服藥記錄","每次食藥、漏服同通知"],drec:["🍲","飲食記錄","每碟餸嘅風險記錄"],set:["⚙️","設定","改資料、藥物、提醒同聯絡人"]};
-function ftop(k){const b=BAND[k];return `<div class="top"><button class="ghost" onclick="toElder()">👴 返長者畫面</button><span class="hb"><button class="spk" aria-label="讀出嚟" onclick="say('${b[1]}。${b[2]}')">🔊</button><button class="spk" aria-label="呢頁點用" onclick="careHelp('${k}')">❓</button></span></div><p class="lead" style="margin-top:10px">👨‍👩‍👧 屋企人專區${S.nick?" · "+esc(S.nick):""}</p><h1 style="margin-top:0">${b[0]} ${b[1]}</h1><p class="sub">${b[2]}</p>`}
+function ftop(k){const b=BAND[k];return `<div class="top"><button class="ghost" onclick="toElder()">👴 返長者畫面</button><span class="hb"><button class="spk" aria-label="${spkL()}" onclick="voiceOn();say('${b[1]}。${b[2]}')">${spkI()}</button><button class="spk" aria-label="呢頁點用" onclick="careHelp('${k}')">💡</button></span></div><p class="lead" style="margin-top:10px">👨‍👩‍👧 屋企人專區${S.nick?" · "+esc(S.nick):""}</p><h1 style="margin-top:0">${b[0]} ${b[1]}</h1><p class="sub">${b[2]}</p>`}
 const W3={r:"紅燈",y:"黃燈",g:"綠燈"};
 const medRow=l=>`<div class="nr"><span class="t">${l.t}</span><span class="m">${l.d}<small>${esc(l.n)}</small></span><span class="badge ${l.s=="按時"?"":l.s=="遲服"?"y":"r"}">${l.s}</span></div>`;
 const dietRow=l=>`<div class="nr"><span class="t">${l.t}</span><span class="m">${esc(l.n)}<small>${l.d}</small></span><span class="badge ${l.w=="g"?"":l.w}">${W3[l.w]}</span></div>`;
@@ -551,7 +567,7 @@ return `${ftop("mrec")}<div class="sum" style="grid-template-columns:1fr 1fr"><d
 <h2>已通知照顧者（模擬）</h2>${listOr(N.slice(-8).reverse(),ntfRow,"未有通知")}`}
 function vDrec(){const s=todayStat(),N=S.ntf.filter(x=>x.k!="med");
 return `${ftop("drec")}<div class="sum" style="grid-template-columns:1fr 1fr"><div><b>${s.meals}</b><span>今日睇咗幾碟</span></div><div class="${s.risk?"bad":""}"><b>${s.risk}</b><span>要小心嘅餸</span></div></div>
-<p class="hint center" style="margin:10px 0"><span class="badge">綠燈</span> 可以食　<span class="badge y">黃燈</span> 食少少　<span class="badge r">紅燈</span> 唔好食</p>
+<p class="hint center" style="margin:10px 0"><span class="badge">綠燈</span> 放心食　<span class="badge y">黃燈</span> 揀嚟食　<span class="badge r">紅燈</span> 食少少（過敏：唔好食）</p>
 <h2>想食，問你意見</h2>${listOr(S.share.slice(-6).reverse(),dietRow,"未有")}
 <h2>飲食記錄</h2>${listOr(S.dlog.slice(-30).reverse(),dietRow,"未有記錄")}
 <h2>已通知照顧者（模擬）</h2>${listOr(N.slice(-8).reverse(),ntfRow,"未有通知")}`}
@@ -560,7 +576,7 @@ R=(ic,t,sub,fn)=>`<button class="nr" onclick="${fn}"><span style="font-size:1.4e
 return `${ftop("set")}<h2>長者</h2><div class="list">${R("👵","長者資料",`${esc(S.nick||"未有稱呼")} · ${cn}`,"openProfile()")}${R("💊","藥物",`${S.meds.length} 隻 · 可以加、改、刪`,"medsSheet()")}</div>
 <h2>💊 食藥提醒</h2><div class="list">${R("⏰","食藥時間",S.times.filter(t=>t.on).map(t=>`${tsh(t)} ${t.t}`).join("　")||"未設定","timesSheet()")}${R("🔔","提醒規則",`提早 ${durationLabel(S.pre)} · ${durationLabel(S.nd)}未食就通知`,"rulesSheet()")}</div>
 <h2>🍲 飲食提醒</h2><div class="list">${R("🍚","食飯前提影相睇餸",S.meal.filter(t=>t.on).map(t=>`${t.l} ${t.t}`).join("　")||"已關","mealSheet()")}</div>
-<h2>其他</h2><div class="list">${R("🆘","緊急聯絡人",`${esc(S.ec.name||"未設定")}${S.ec.phone?" · "+esc(S.ec.phone):""} · ${chTxt()}`,"openEc()")}${R("🔤","字體同聲音",`${["標準字","大字","特大字"][S.sz]} · ${S.voice?"粵語讀出":"唔讀出"}`,"displaySheet()")}${R("🤖","AI 帳戶",aiOn()?`${esc(aiName_())} · 已連接`:"未連接 · 而家用緊示範模式","aiLogin('')")}<div class="nr"><span style="font-size:1.4em">📦</span><span class="m">智能藥盒<small>Smart Pillbox A1 · 硬件未接，用緊模擬</small></span><span class="badge y">模擬</span></div>${R("❓","重睇長者畫面教學","逐個掣講解","toElder();setTimeout(()=>tour(0),350)")}${R("🛠️","示範工具","簡報時用：模擬提醒、藥盒、載入示範資料","demoSheet()")}</div>`}
+<h2>其他</h2><div class="list">${R("🆘","緊急聯絡人",`${esc(S.ec.name||"未設定")}${S.ec.phone?" · "+esc(S.ec.phone):""} · ${chTxt()}`,"openEc()")}${R("🔤","字體同聲音",`${["標準字","大字","特大字"][S.sz]} · ${S.voice?"粵語讀出":"唔讀出"}`,"displaySheet()")}${R("🤖","AI 帳戶",aiOn()?`${esc(aiName_())} · 已連接`:"未連接 · 而家用緊示範模式","aiLogin('')")}<div class="nr"><span style="font-size:1.4em">📦</span><span class="m">智能藥盒<small>Smart Pillbox A1 · 硬件未接，用緊模擬</small></span><span class="badge y">模擬</span></div>${R("💡","重睇長者畫面教學","逐個掣講解","toElder();setTimeout(()=>tour(0),350)")}${R("🛠️","示範工具","簡報時用：模擬提醒、藥盒、載入示範資料","demoSheet()")}</div>`}
 
 /* ---------- 示範資料／示範工具 ---------- */
 function loadDemo(){const wd=new Date().getDay();S.conds=["gout","dm"];
@@ -578,25 +594,25 @@ ${R("🔁","多級提醒（逐級示範）","lvDemo()","下一級："+["① 準�
 ${R("🤔","示範影唔清楚","closeOv();unclear=1;U.res=[];setRole('elder');go('diet')")}
 ${R("↺","重設今日記錄","S.taken={};S.missed={};S.log=[];S.dlog=[];S.share=[];S.ntf=[];save();closeOv();render();toast('已重設今日記錄')")}
 ${R("🎬","載入示範資料","loadDemo()")}
-${R("❓","長者畫面教學","closeOv();setRole('elder');setTimeout(()=>tour(0),300)")}
+${R("💡","長者畫面教學","closeOv();setRole('elder');setTimeout(()=>tour(0),300)")}
 ${R("▶","重睇首次設定","S.done=0;S.aiSeen=0;S.role='elder';tab='home';save();closeOv();render()","會再出 AI 登入頁")}
 <button class="nr" onclick="clearSheet()"><span class="m" style="color:var(--r)">清除所有資料</span><span class="chev">›</span></button></div><div style="height:10px"></div>`)}
 /* ---------- 讀出主頁、設定完成後教學（參考智膳 v2.3） ---------- */
 function readHome(){const nx=nextT();say((S.nick?S.nick+"，":"")+(nx?`下一次食藥係${nx.l}，${hz(nx.t)}。`:"今日啲藥食晒喇。")+"想睇餸就撳食得醒D，想睇藥盒就撳夠鐘食藥。")}
 function finishSetup(){S.done=1;S.toured=0;S.role="elder";tab="home";save();closeOv();render();askTour()}
 function askTour(){sheet(`<div class="okc">🎉</div><h1 class="center">設定好喇！</h1><p class="lead center">想唔想我教你點用？主頁得 2 個大掣，好易。我會逐個掣講解。</p><button class="cta" onclick="tour(0)">好，教我</button><button class="link" onclick="S.toured=1;save();closeOv()">遲啲先</button>`,{lock:1});say("設定好喇！想唔想我教你點用？")}
-const TOUR=[["#nextc","下一次食藥","呢度話你知下一次幾點食藥，同今日食咗幾多次。"],["#bFood","🍲 食得醒D","食飯之前撳呢度，影低碟餸，我話你知啱唔啱食（紅黃綠燈）。"],["#bMed","💊 夠鐘食藥","睇今日食咩藥。打開藥盒攞藥，會自動記低，唔使撳掣。"],["#bLock","👨‍👩‍👧 屋企人專區","呢個係俾屋企人用嘅，要撳住 1 秒，再輸入密碼先入到。"],["#readb","🔊 讀出嚟","唔想睇字？撳呢個，我用粵語讀俾你聽。"],["#helpb","❓ 唔識用？","隨時撳呢個問號，我再逐個掣教你一次。每一頁都有。"]];
+const TOUR=[["#nextc","下一次食藥","呢度話你知下一次幾點食藥，同今日食咗幾多次。"],["#bFood","🍲 食得醒D","食飯之前撳呢度，影低碟餸，我話你知啱唔啱食（紅黃綠燈）。"],["#bMed","💊 夠鐘食藥","睇今日食咩藥。打開藥盒攞藥，會自動記低，唔使撳掣。"],["#bLock","👨‍👩‍👧 屋企人專區","呢個係俾屋企人用嘅，要撳住 1 秒，再輸入密碼先入到。"],["#readb","🔊 讀出嚟","唔想睇字？撳呢個，我用粵語讀俾你聽。見到 🔇 即係靜咗音，撳一下就會開返聲。"],["#helpb","💡 唔識用？","隨時撳呢個燈泡，我再逐個掣教你一次。每一頁都有。"]];
 function tour(i){i=i||0;closeOv();if(tab!="home"||S.role=="care"){S.role="elder";tab="home";save();render()}
-const st=TOUR[i];if(!st){S.toured=1;save();closeOv();toast("教完喇！有問題隨時撳 ❓");try{speechSynthesis.cancel()}catch(e){}return}
+const st=TOUR[i];if(!st){S.toured=1;save();closeOv();toast("教完喇！有問題隨時撳 💡");try{speechSynthesis.cancel()}catch(e){}return}
 const el=$(st[0]);if(!el)return tour(i+1);el.scrollIntoView({block:"center"});
 const a=$("#app").getBoundingClientRect(),r=el.getBoundingClientRect(),x=r.left-a.left,y=r.top-a.top,below=(y+r.height/2)<a.height*.5,bw=a.width-32,ax=Math.min(Math.max(x+r.width/2-16-12,18),bw-42),o=$("#ov");
 o.className="show tour";o.innerHTML=`<div class="spot" style="left:${x-6}px;top:${y-6}px;width:${r.width+12}px;height:${r.height+12}px;border-radius:${Math.min(30,r.height/2+6)}px"></div><div class="bub ${below?"dn":"up"}" style="${below?`top:${y+r.height+20}px`:`bottom:${a.height-y+20}px`};--ax:${ax}px" role="dialog" aria-label="${st[1]}"><button class="skip" onclick="tour(99)">略過</button><b>${st[1]}</b><p>${st[2]}</p><div class="br"><span>${i+1} / ${TOUR.length}</span><button class="nx" onclick="tour(${i+1})">${i==TOUR.length-1?"明白喇":"下一個"}</button></div></div>`;
 say(st[1].replace(/^\S+\s/,"")+"。"+st[2])}
-/* ---------- 每頁「❓」點用 ---------- */
-function helpPop(title,items){sheet(`<h1 class="center">❓ ${title}點用</h1><ol class="howto">${items.map(([e,t])=>`<li><span>${e}</span><p>${t}</p></li>`).join("")}</ol><button class="cta" onclick="closeOv()">明白</button>`);say(title+"點用。"+items.map(x=>x[1]).join("。"))}
-const foodHelp=()=>helpPop("食得醒D",[["📸","撳橙色嗰個大掣影相，每碟餸影一張"],["✓","影晒就撳「完成拍攝，開始分析」"],["🚦","睇燈：綠色可以食，黃色食少少，紅色唔好食"],["⌨️","影唔到？撳「手動輸入食物名稱」"]]);
+/* ---------- 每頁「💡」點用 ---------- */
+function helpPop(title,items){sheet(`<h1 class="center">💡 ${title}點用</h1><ol class="howto">${items.map(([e,t])=>`<li><span>${e}</span><p>${t}</p></li>`).join("")}</ol><button class="cta" onclick="closeOv()">明白</button>`);say(title+"點用。"+items.map(x=>x[1]).join("。"))}
+const foodHelp=()=>helpPop("食得醒D",[["📸","撳橙色嗰個大掣影相，每碟餸影一張"],["✓","影晒就撳「完成拍攝，開始分析」"],["🚦","睇燈：綠色放心食，黃色揀嚟食，紅色食少少；有過敏嘅嘢就唔好食"],["⌨️","影唔到？撳「手動輸入食物名稱」"]]);
 const medHelp=()=>helpPop("夠鐘食藥",[["📦","打開藥盒攞藥，會自動記低"],["🟠","橙色框就係而家要食嗰格"],["🚶","外出冇帶藥盒，撳「用咗外出小格？」自己記低"],["💉","針劑唔放藥盒，打完撳「我打咗針」"]]);
-function careHelp(k){const H={sum:[["🏠","一眼睇晒今日食咗幾多次藥、有冇漏服、有冇食要小心嘅餸"],["⚠️","「要留意」有紅色邊嘅，記得打俾長者關心吓"],["👆","撳「睇全部」睇詳細記錄"]],mrec:[["📦","藥盒開蓋會自動記低；外出就手動記低"],["⚠️","漏服會記低，同時模擬通知你"],["💊","撳藍色掣改藥物同提醒時間"]],drec:[["📸","長者每次影相睇餸，都會記喺度"],["🚦","紅色唔好食，黃色食少少，綠色可以食"],["📲","長者想食高風險嘅餸，會問你意見"]],set:[["👵","改長者資料同長期病"],["💊","加、改、刪藥物；食藥同飲食提醒分開設定"],["🆘","設定漏食藥通知邊位、用短信定 WhatsApp"]]}[k];helpPop(BAND[k][1],H)}
+function careHelp(k){const H={sum:[["🏠","一眼睇晒今日食咗幾多次藥、有冇漏服、有冇食要小心嘅餸"],["⚠️","「要留意」有紅色邊嘅，記得打俾長者關心吓"],["👆","撳「睇全部」睇詳細記錄"]],mrec:[["📦","藥盒開蓋會自動記低；外出就手動記低"],["⚠️","漏服會記低，同時模擬通知你"],["💊","撳藍色掣改藥物同提醒時間"]],drec:[["📸","長者每次影相睇餸，都會記喺度"],["🚦","綠色放心食，黃色揀嚟食，紅色食少少；過敏嘅嘢一律唔好食"],["📲","長者想食高風險嘅餸，會問你意見"]],set:[["👵","改長者資料同長期病"],["💊","加、改、刪藥物；食藥同飲食提醒分開設定"],["🆘","設定漏食藥通知邊位、用短信定 WhatsApp"]]}[k];helpPop(BAND[k][1],H)}
 
 render();
 </script></body></html>
