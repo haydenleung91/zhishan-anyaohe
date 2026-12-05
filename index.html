@@ -283,9 +283,11 @@ const isNo=v=>v===false||/^(false|no|否|唔係|不是)$/i.test(String(v).trim()
 const LVL={pu:v=>v<50?"低":v<=150?"中":"高",gi:v=>v<=55?"低":v<70?"中":"高",kc:v=>v<100?"低":v<=250?"中":"高",ch:v=>v<50?"低":v<150?"中":"高"};
 function foodPrompt(q){return `你係香港長者飲食助手。${q?`食物名稱：「${q}」。`:"請睇呢張相入面嘅餸菜（只認最主要嗰碟）。"}
 ${q?"":`第一步：逐字讀晒相入面所有字，包括包裝、標籤、餐牌上面嘅細字、角落嘅小標誌（例如「無糖」「低糖」「少甜」「低鈉」「低脂」「走甜」）同營養標籤數字，全部寫入 txt。
-第二步：根據呢啲字判斷。包裝寫明嘅資料（例如「無糖」、營養標籤每100毫升／克嘅糖、熱量、鈉）一定要跟，唔好用一般同類產品嘅印象去估。name 要包埋呢啲字，例如「無糖烏龍茶」。
+第二步：拆開每一個組成部分（例如外層朱古力、內餡、脆絲／酥皮、醬汁），諗清楚每部分係咩做（例如 Kunafa 脆絲＝小麥麵粉；威化＝小麥），連隱藏材料都要放入 ing。
+第三步：根據呢啲字判斷。包裝寫明嘅資料（例如「無糖」、營養標籤每100毫升／克嘅糖、熱量、鈉）一定要跟，唔好用一般同類產品嘅印象去估。name 要包埋呢啲字，例如「無糖烏龍茶」。
 `}只回覆一個 JSON object，格式同下面例子一樣（例子數值只係示範，要換做你嘅答案）：
 {"food":true,"name":"白灼菜心","emoji":"🥬","txt":"","nut":{"sugar":null,"kcal":null,"sodium":null},"pu":30,"gi":15,"kc":60,"ch":0,"al":[],"fat":false,"dr":[],"ing":["深綠色蔬菜"]}
+gi 要估成件產品，唔係淨估其中一部分；如果入面有精製麵粉、糖漿等高 GI 部分，要向高嗰邊估（保守啲，對糖尿病長者安全啲）。
 欄位意思：txt＝相入面讀到嘅所有字（冇就 ""）；nut＝營養標籤每100毫升或100克嘅 sugar（糖，克）、kcal（能量，千卡）、sodium（鈉，毫克），睇唔到就 null；food＝${q?"係唔係食物":"相入面有冇睇得清楚嘅食物"}（true 或 false）；name＝繁體中文、香港叫法；emoji＝一個 emoji；pu＝每100克嘌呤（毫克）；gi＝升糖指數；kc＝一份大約幾多千卡；ch＝一份膽固醇（毫克）；al＝可能含有嘅致敏原，只可以用 "peanut"、"egg"、"gluten"；fat＝係咪好油膩（true 或 false）；dr＝同以下藥物有冇已知嘅食物相互作用，有就每項寫一句簡單廣東話提示，冇就 []；ing＝呢碟嘢入面有齊嘅食物或材料，只可以由下面「資料庫清單」揀，照清單原字寫，冇就 []。
 資料庫清單：${[...new Set(DB.f.filter(r=>!S.conds.length||S.conds.includes(r[2])).map(r=>r[0]))].join("、")}
 長者食緊嘅藥：${S.meds.map(m=>m.n).join("、")||"冇"}
@@ -307,7 +309,8 @@ const al=(Array.isArray(j.al)?j.al:[]).filter(a=>ALN[a]);
 const dl=dbLv({n:nm,ing,sf}),src={};Object.keys(dl).forEach(k=>{if(!lv[k]){lv[k]=dl[k];src[k]="db"}});
 FOODS.push({n:nm,e:[...String(j.emoji||"🍽️")].slice(0,2).join(""),lv,v,lsrc:src,txt,sf:sf?1:0,nut:{sugar:sug,kcal:num(nut.kcal),sodium:num(nut.sodium)},kc:v.kc,tg:al,al:al.map(a=>ALN[a]),fat:isYes(j.fat)?1:0,dr:(Array.isArray(j.dr)?j.dr:[]).map(x=>String(x).slice(0,80)).filter(Boolean).slice(0,3),ing,ai:1});return FOODS.length-1}
 function assess(f){const L=f.lv||{},rows=[],notes=[],ks=S.conds.flatMap(c=>CI[c]||[]),show=ks.length?ks:["pu","gi","kc","ch"];
-show.forEach(k=>{const lv=L[k],e=lv&&EFF[k][lv];rows.push({n:GRADE[k].n,lv:lv||"未有資料",c:e&&ks.length?e[0]:"",t:(e?e[1]:f.ai?"AI 估算唔到，請參考下面資料庫提示":"資料庫未有呢項，待補")+(f.lsrc&&f.lsrc[k]?"（由資料庫材料推算）":"")})});
+const hiSug=!f.sf&&dbRows(f,1).some(r=>r[2]=="dm"&&r[6]=="CFS_L");
+show.forEach(k=>{const lv=L[k],e=lv&&EFF[k][lv];rows.push({n:GRADE[k].n,lv:lv||"未有資料",c:e&&ks.length?(k=="gi"&&hiSug&&e[0]=="g"?"y":e[0]):"",t:k=="gi"&&hiSug&&lv&&lv!="高"?"屬高糖食物：GI 唔高都唔代表可以多食，份量要細":(e?e[1]:f.ai?"AI 估算唔到，請參考下面資料庫提示":"資料庫未有呢項，待補")+(f.lsrc&&f.lsrc[k]?"（由資料庫材料推算）":"")})});
 Object.entries(ALG).forEach(([c,[tg,nm]])=>{if(S.conds.includes(c)&&(f.tg||[]).includes(tg))rows.unshift({n:"致敏原",lv:"含"+nm.replace(/（.*）/,""),c:"r",t:`你對${nm}過敏，食咗可能有過敏反應，請唔好食`})});
 if(f.db&&(S.conds.includes("dm")||S.conds.includes("hbp")||S.conds.includes("chol")||!S.conds.length)&&!(f.db.l=="g"&&rows.some(r=>r.c&&r.c!="g")))notes.push([f.db.l,"三高資料庫："+f.db.t]);
 const per={};dbRows(f).forEach(r=>{per[r[2]]=(per[r[2]]||0)+1;if(per[r[2]]>2)return;
