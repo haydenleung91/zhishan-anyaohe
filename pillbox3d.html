@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智能藥盒 3D 內部結構</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@500;700;900&display=swap">
+<style>
+/* VOICE: 清楚、似產品拆解說明書，俾冇工程底子嘅人一眼睇明
+   IDEA: 工程師嘅「透視剖面圖」：外殼半透明，入面零件一件件睇到
+   PICTURE: 可轉動嘅 3D 藥盒佔第一屏大半，零件有標籤
+   COLOUR and TYPE: 藥盒橙 #ee9c24 主色，深藍 #17324d 做字，零件用真實顏色；Noto Sans HK
+   LAYOUT: 標題 → 3D 舞台 → 控制掣 → 零件說明表 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e4,#14181f);--panel:light-dark(#fffdf7,#1d232d);--ink:light-dark(#17324d,#eef2f6);--mut:light-dark(#5b6b7a,#9fb0c0);--or:#ee9c24;--ord:light-dark(#b56a00,#ffb54d);--line:light-dark(#e6dcc2,#2c3542)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans HK",-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1{font-size:clamp(26px,4.4vw,40px);line-height:1.1;margin:0;font-weight:900;text-wrap:balance}
+h2{font-size:22px;margin:0 0 10px;font-weight:900}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:18px max(4vw,16px) 6px;max-width:1240px;margin:auto}
+.top p{margin:6px 0 0;color:var(--mut);font-size:15px}
+</style>
+<header class="top">
+  <h1>智能藥盒 3D 內部結構</h1>
+  <p>上層係 4 格藥，下層係電子倉。用手指拖動轉角度、兩指縮放；撳任何一格個蓋可以打開。</p>
+</header>
+
+<style>
+.stagewrap{max-width:1240px;margin:8px auto 0;padding:0 max(4vw,16px)}
+.stage{position:relative;height:min(64vh,620px);min-height:360px;border-radius:24px;overflow:hidden;background:radial-gradient(120% 90% at 50% 20%,light-dark(#ffffff,#243041),light-dark(#efe5cc,#11151b));border:1px solid var(--line);touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lbl{position:absolute;left:0;top:0;pointer-events:none;font-size:13px;font-weight:700;white-space:nowrap;background:light-dark(#17324de6,#f6f1e4ee);color:light-dark(#fff,#17324d);padding:3px 9px;border-radius:99px;transform:translate(-50%,-130%);transition:opacity .2s}
+.lbl::after{content:"";position:absolute;left:50%;bottom:-5px;width:2px;height:6px;background:inherit;transform:translateX(-50%)}
+.lbl.hl{background:var(--or);color:#fff}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-weight:700}
+.status{position:absolute;left:12px;bottom:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
+.status span{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-weight:700;font-size:14px;box-shadow:0 4px 14px #0002}
+</style>
+<div class="stagewrap">
+  <div class="stage" id="stage">
+    <div class="loading" id="loading">3D 模型載入中…</div>
+    <div class="status"><span id="status">半透明外殼：睇到入面所有電子零件</span></div>
+  </div>
+</div>
+
+<style>
+.ctrl{max-width:1240px;margin:12px auto 0;padding:0 max(4vw,16px);display:flex;flex-wrap:wrap;gap:8px}
+.ctrl button{min-height:44px;padding:8px 16px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-weight:700;font-size:15px;cursor:pointer}
+.ctrl button.on{background:var(--or);border-color:var(--or);color:#fff}
+.ctrl button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctrl button:focus-visible,.part:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+</style>
+<div class="ctrl" id="ctrl">
+  <button class="go" data-a="demo">▶ 示範：夠鐘食藥</button>
+  <button class="on" data-a="xray">半透明外殼</button>
+  <button data-a="explode">爆炸圖（拆開層層）</button>
+  <button data-a="lids">打開全部蓋</button>
+  <button class="on" data-a="wires">顯示電線</button>
+  <button class="on" data-a="labels">標籤</button>
+  <button data-a="reset">重置視角</button>
+</div>
+
+<style>
+.parts{max-width:1240px;margin:22px auto 40px;padding:0 max(4vw,16px)}
+.parts .note{color:var(--mut);font-size:14px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:10px}
+.part{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px 14px;border-radius:18px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.part i{flex:none;width:18px;height:18px;border-radius:6px;margin-top:4px}
+.part b{display:block;font-size:16px}
+.part small{display:block;color:var(--mut);font-size:14px;line-height:1.45}
+.part.on{border-color:var(--or);box-shadow:0 0 0 2px var(--or) inset}
+.wl{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 0;font-size:14px;color:var(--mut)}
+.wl span::before{content:"";display:inline-block;width:22px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+</style>
+<section class="parts">
+  <h2>每件零件喺邊、做咩</h2>
+  <p class="note">撳一件零件，模型入面嗰件會發光。尺寸係示意，跟第一期零件清單（4 格、開蓋偵測）。</p>
+  <div class="grid" id="grid"></div>
+  <div class="wl"><span style="--c:#f0c419">黃線：訊號（S）</span><span style="--c:#222">黑線：地線（G）</span><span style="--c:#e0453a">紅線：電源（V）</span></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const PARTS=[
+ {k:'cells',c:'#ee9c24',n:'4 個藥格（上層）',d:'早餐、午餐、晚餐、睡前，每格有獨立翻蓋。',a:[-6.48,4.2,0]},
+ {k:'magnet',c:'#d33a2c',n:'磁石 × 4',d:'貼喺每個蓋底近前邊；蓋上時正正壓喺門磁開關上面。',a:[-6.48,6.7,2.9]},
+ {k:'reed',c:'#f4f4f4',n:'MC-38 門磁開關 × 4',d:'貼喺每格前壁內側頂部。揭蓋、磁石離開，ESP32 就知道開咗蓋。',a:[-6.48,6,3]},
+ {k:'led',c:'#ff4136',n:'LED 指示燈 × 4',d:'模組藏喺電子倉，燈頭由前面窿位露出，對正每一格；夠鐘就閃。',a:[-6.48,1.4,3.6]},
+ {k:'esp',c:'#2a5db0',n:'ESP32 開發板＋擴展板',d:'藥盒嘅大腦，平放喺電子倉左邊，所有電線都駁去佢度。',a:[-3.6,1.5,0]},
+ {k:'buzzer',c:'#1b3f8f',n:'有源蜂鳴器',d:'放喺電子倉右邊，右側壁開咗出聲孔；夠鐘「嗶嗶」響。',a:[5,1.6,-0.5]},
+ {k:'usb',c:'#9aa3ad',n:'USB 電源口',d:'ESP32 嘅 Type-C 口對正後壁開窿，插火牛或者充電寶供電。',a:[-3.6,0.9,-3.6]},
+ {k:'wires',c:'#f0c419',n:'電線（杜邦線）',d:'門磁線沿前壁內側落去，經格底細窿入電子倉，再駁去 ESP32。',a:[-6.1,3.6,3.1]}
+];
+const grid=document.getElementById('grid');
+grid.innerHTML=PARTS.map(p=>`<button class="part" data-k="${p.k}"><i style="background:${p.c}"></i><span><b>${p.n}</b><small>${p.d}</small></span></button>`).join('');
+const stage=document.getElementById('stage'),statusEl=document.getElementById('status');
+if(!window.THREE){document.getElementById('loading').textContent='3D 載入唔到，請重新整理頁面';}
+else{try{
+document.getElementById('loading').remove();
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;
+stage.prepend(R.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(38,1,0.1,200);
+const HOME=new THREE.Vector3(15,13,19);cam.position.copy(HOME);
+if(!THREE.OrbitControls)throw new Error('轉動控制載入唔到，請重新整理');
+const ctl=new THREE.OrbitControls(cam,R.domElement);ctl.target.set(0,3,0);ctl.enableDamping=true;ctl.minDistance=8;ctl.maxDistance=60;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7b5a,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.85);sun.position.set(10,20,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14});scene.add(sun);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(22,48),new THREE.ShadowMaterial({opacity:0.18}));ground.rotation.x=-Math.PI/2;ground.position.y=-1.4;ground.receiveShadow=true;scene.add(ground);
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:.05},o));
+const shellMat=M(0xf2b04a,{transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide});
+const lidMat=M(0xf7c46c,{transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide});
+const byKey={};const reg=(k,m)=>{(byKey[k]=byKey[k]||[]).push(m);return m};
+function box(w,h,d,mat,x,y,z,parent,k){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);if(k)reg(k,m);return m}
+
+const L=17.4,D=7,CX=[-6.475,-2.175,2.175,6.475],NAMES=['早餐','午餐','晚餐','睡前'];
+const G={base:new THREE.Group(),bay:new THREE.Group(),elec:new THREE.Group(),top:new THREE.Group(),lids:new THREE.Group(),wires:new THREE.Group()};
+Object.values(G).forEach(g=>scene.add(g));
+// base + bay walls
+box(L,.2,D,shellMat,0,.1,0,G.base,'shell');
+box(L,2.4,.2,shellMat,0,1.4,3.4,G.bay,'shell');box(L,2.4,.2,shellMat,0,1.4,-3.4,G.bay,'shell');
+box(.2,2.4,D,shellMat,-8.6,1.4,0,G.bay,'shell');box(.2,2.4,D,shellMat,8.6,1.4,0,G.bay,'shell');
+// usb port decal on back + sound holes right
+reg('usb',box(1.4,.6,.05,M(0x222831),-3.6,.95,-3.53,G.bay));
+for(let i=0;i<3;i++)for(let j=0;j<3;j++){const h=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.05,12),M(0x222831));h.rotation.z=Math.PI/2;h.position.set(8.73,1+i*.4,-1.1+j*.4);G.bay.add(h)}
+// top: cell floor + walls
+box(L,.2,D,shellMat,0,2.7,0,G.top,'shell');
+box(L,3.8,.2,shellMat,0,4.7,3.4,G.top,'shell');box(L,3.8,.2,shellMat,0,4.7,-3.4,G.top,'shell');
+box(.2,3.8,D,shellMat,-8.6,4.7,0,G.top,'shell');box(.2,3.8,D,shellMat,8.6,4.7,0,G.top,'shell');
+[-4.325,0,4.325].forEach(x=>box(.2,3.8,D-.4,shellMat,x,4.7,0,G.top,'shell'));
+// cells highlight floor + pills
+CX.forEach((x,i)=>{reg('cells',box(4.0,.04,6.4,M(0xfde3b0,{transparent:true,opacity:.6}),x,2.82,0,G.top));
+  for(let p=0;p<3;p++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.9,12),M(p==1?0xe86f5a:0xffffff));c.rotation.z=Math.PI/2;c.rotation.y=p*.7;c.position.set(x-1+p*1,3.05,-1.2+p*.6);G.top.add(c)}});
+// reed switches (on inner front wall, top)
+const reedMat=M(0xf7f7f7),magMat=M(0xd33a2c);
+CX.forEach(x=>{reg('reed',box(1.4,.6,.5,reedMat,x,6.0,3.05,G.top))});
+// lids with hinge
+const lids=[],lidState=[0,0,0,0],lidTarget=[0,0,0,0];
+function labelTex(t){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.fillStyle='#00000000';x.clearRect(0,0,256,128);x.fillStyle='#7a4300';x.font='900 64px "Noto Sans HK",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,128,66);const tx=new THREE.CanvasTexture(c);return tx}
+CX.forEach((x,i)=>{const piv=new THREE.Group();piv.position.set(x,6.6,-3.5);G.lids.add(piv);
+  const lid=box(4.15,.3,7,lidMat,0,.15,3.5,piv,'lid');lid.userData.idx=i;
+  const lab=new THREE.Mesh(new THREE.PlaneGeometry(3,1.5),new THREE.MeshBasicMaterial({map:labelTex(NAMES[i]),transparent:true,depthWrite:false}));lab.rotation.x=-Math.PI/2;lab.position.set(0,.31,3.5);piv.add(lab);
+  reg('magnet',box(1.0,.25,.5,magMat,0,-.13,6.4,piv));
+  const hinge=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,3.6,12),M(0x8d6a32));hinge.rotation.z=Math.PI/2;piv.add(hinge);
+  lids.push(piv)});
+// electronics
+const expB=box(5.2,.2,5.8,M(0x1d1f24),-3.6,.45,0,G.elec,'esp');
+const gold=M(0xd4af37,{metalness:.7,roughness:.3});
+[-5.95,-1.25].forEach(x=>{for(let i=0;i<15;i++){box(.18,.5,.18,gold,x,.8,-2.5+i*.36,G.elec)}});
+reg('esp',box(2.8,.15,5.1,M(0x2a5db0),-3.6,1.15,.1,G.elec));
+reg('esp',box(1.7,.3,1.9,M(0xc9ced6,{metalness:.6,roughness:.35}),-3.6,1.37,1.3,G.elec));
+reg('usb',box(.9,.35,.6,M(0xb8c0c9,{metalness:.7,roughness:.3}),-3.6,1.4,-2.45,G.elec));
+reg('usb',box(.8,.25,1.1,M(0x30353d),-3.6,.95,-3.0,G.elec));
+// buzzer
+reg('buzzer',box(2.6,.15,1.6,M(0x1b3f8f),5,.45,-.5,G.elec));
+const bz=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.9,24),M(0x1a1a1a));bz.position.set(5,.98,-.5);bz.castShadow=true;G.elec.add(bz);reg('buzzer',bz);
+const ringG=new THREE.Group();ringG.position.set(5,1.6,-.5);G.elec.add(ringG);
+for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(.9+i*.5,.05,8,40),new THREE.MeshBasicMaterial({color:0xee9c24,transparent:true,opacity:0}));r.rotation.x=Math.PI/2;ringG.add(r)}
+// LEDs
+const leds=[];
+CX.forEach(x=>{reg('led',box(1.6,1.3,.12,M(0x147a4a),x,1.4,3.15,G.elec));
+  const dm=new THREE.MeshStandardMaterial({color:0x8a1f1a,emissive:0x000000,roughness:.3});
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(.32,20,14),dm);dome.position.set(x,1.4,3.55);G.elec.add(dome);reg('led',dome);
+  const glow=new THREE.PointLight(0xff3b2f,0,3);glow.position.set(x,1.4,4.1);G.elec.add(glow);leds.push({m:dm,l:glow})});
+// wires
+const WC={S:0xf0c419,G:0x222222,V:0xe0453a};
+function wire(pts,c){const cv=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const m=new THREE.Mesh(new THREE.TubeGeometry(cv,48,.06,6,false),new THREE.MeshStandardMaterial({color:c,roughness:.6,transparent:true,opacity:1}));G.wires.add(m);reg('wires',m);return m}
+const reedPinZ=[1.6,1.0,.4,-.2],ledPinZ=[1.6,1.0,.4,-.2];
+CX.forEach((x,i)=>{
+  const sx=x+.4;
+  wire([[sx,5.7,3.05],[sx,4.2,3.15],[sx,2.9,3.15],[sx,2.4,3.0],[sx*.6-2.4,1.6,2.2],[-5.95,1.05,reedPinZ[i]]],WC.S);
+  wire([[sx+.2,5.7,3.05],[sx+.2,4.2,3.15],[sx+.2,2.9,3.15],[sx+.2,2.3,2.9],[sx*.6-2.4,1.5,1.4],[-5.95,1.05,-1.7]],WC.G);
+  wire([[x-.5,1.1,3.05],[x-.3,.75,2.5],[(x-1.25)/2,.8,1.6],[-1.25,1.05,ledPinZ[i]]],WC.S);
+  wire([[x+.5,1.1,3.05],[x+.3,.7,2.4],[(x-1.25)/2,.7,1.0],[-1.25,1.05,-1.7]],WC.G);
+});
+wire([[3.8,.6,-.3],[2,.9,-.6],[-1.25,1.05,-.8]],WC.S);
+wire([[3.8,.6,-.6],[2,.8,-1.2],[-1.25,1.05,-2.1]],WC.V);
+wire([[3.8,.6,-.9],[2,.7,-1.8],[-1.25,1.05,-2.5]],WC.G);
+G.elec.traverse(o=>{if(o.isMesh)o.castShadow=true});
+
+// labels
+const LBL=[{k:'reed',t:'門磁開關',a:[-6.48,6.4,3.05],g:'top'},{k:'magnet',t:'磁石（蓋底）',a:[-2.18,7.0,2.9],g:'lids'},{k:'led',t:'LED 指示燈',a:[2.18,1.4,3.7],g:'elec'},{k:'esp',t:'ESP32＋擴展板',a:[-3.6,1.6,0],g:'elec'},{k:'buzzer',t:'有源蜂鳴器',a:[5,1.6,-.5],g:'elec'},{k:'usb',t:'USB 電源口',a:[-3.6,.95,-3.6],g:'bay'},{k:'cells',t:'藥格',a:[6.48,4.2,-1],g:'top'}];
+LBL.forEach(o=>{o.el=document.createElement('div');o.el.className='lbl';o.el.textContent=o.t;stage.appendChild(o.el)});
+
+// state
+const S={xray:true,explode:false,lids:false,wires:true,labels:true,hl:null,hlT:0,demo:-1};
+const ex={base:0,bay:0,elec:0,top:0,lids:0};const exT={base:-1.6,bay:0,elec:.4,top:3.2,lids:6};
+function setStatus(t){statusEl.textContent=t}
+function applyXray(){shellMat.opacity=S.xray?.2:1;shellMat.depthWrite=!S.xray;shellMat.transparent=S.xray;lidMat.opacity=S.xray?.35:1;lidMat.depthWrite=!S.xray;lidMat.transparent=S.xray;shellMat.needsUpdate=lidMat.needsUpdate=true}
+function btn(a){return document.querySelector(`[data-a="${a}"]`)}
+document.getElementById('ctrl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+  if(a==='xray'){S.xray=!S.xray;applyXray();setStatus(S.xray?'半透明外殼：睇到入面所有電子零件':'實心外殼：成品外觀')}
+  if(a==='explode'){S.explode=!S.explode;setStatus(S.explode?'爆炸圖：底板／電子倉／藥格層／蓋，逐層拆開':'已合返埋')}
+  if(a==='lids'){S.lids=!S.lids;lidTarget.fill(S.lids?1:0);setStatus(S.lids?'4 個蓋打開：見到磁石離開門磁開關':'蓋返晒')}
+  if(a==='wires'){S.wires=!S.wires;G.wires.visible=S.wires}
+  if(a==='labels'){S.labels=!S.labels}
+  if(a==='reset'){cam.position.copy(HOME);ctl.target.set(0,3,0)}
+  if(a==='demo'){S.demo=0;S.explode=false;lidTarget.fill(0);S.lids=false;btn('explode').classList.remove('on');btn('lids').classList.remove('on')}
+  if(['xray','explode','lids','wires','labels'].includes(a))b.classList.toggle('on',S[a]);
+});
+grid.addEventListener('click',e=>{const b=e.target.closest('.part');if(!b)return;grid.querySelectorAll('.part').forEach(x=>x.classList.toggle('on',x===b));S.hl=b.dataset.k;S.hlT=performance.now();
+  const p=PARTS.find(p=>p.k===S.hl);setStatus(p.n);stage.scrollIntoView({behavior:'smooth',block:'center'});
+  if((S.hl==='magnet'||S.hl==='reed')&&!S.lids){lidTarget[0]=1}});
+// tap a lid to open/close
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let down=null;
+R.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+R.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const r=R.domElement.getBoundingClientRect();
+  mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);
+  const hit=ray.intersectObjects(byKey.lid)[0];if(hit){const i=hit.object.userData.idx;lidTarget[i]=lidTarget[i]?0:1;setStatus(`第${i+1}格（${NAMES[i]}）：${lidTarget[i]?'揭咗蓋 → 磁石離開開關':'蓋返'}`)}});
+
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<600?48:38;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+const v=new THREE.Vector3();let last=performance.now(),demoT=0;
+function setLed(i,on){leds[i].m.color.setHex(on?0xff3b2f:0x8a1f1a);leds[i].m.emissive.setHex(on?0xff2a1a:0);leds[i].l.intensity=on?1.6:0}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  // explode
+  for(const k in ex){const t=S.explode?exT[k]:0;ex[k]+=(t-ex[k])*Math.min(1,dt*5);G[k].position.y=ex[k]}
+  G.wires.position.y=ex.elec;G.wires.visible=S.wires;
+  G.wires.children.forEach(m=>m.material.opacity=Math.max(0,1-Math.abs(ex.top)/1.2));
+  // lids
+  lids.forEach((p,i)=>{lidState[i]+=(lidTarget[i]-lidState[i])*Math.min(1,dt*6);p.rotation.x=-lidState[i]*1.75});
+  // demo
+  let ring=false;
+  if(S.demo>=0){demoT+=dt;if(S.demo===0){demoT=0;S.demo=1;setStatus('08:00 夠鐘：第1格 LED 閃、蜂鳴器響')}
+    if(S.demo===1){setLed(0,Math.floor(demoT*3)%2===0);ring=true;if(demoT>3){S.demo=2;demoT=0;lidTarget[0]=1;setStatus('揭開第1格：磁石離開門磁開關')}}
+    else if(S.demo===2){setLed(0,false);if(demoT>1.4){S.demo=3;demoT=0;setStatus('ESP32 收到訊號 → 記低「已攞藥」✅ 燈熄、停響')}}
+    else if(S.demo===3&&demoT>3){S.demo=-1;lidTarget[0]=0;setStatus('示範完成，可以再撳一次')}}
+  ringG.children.forEach((r,i)=>{const ph=(now/600+i/3)%1;r.material.opacity=ring?(1-ph)*.8:0;r.scale.setScalar(.6+ph*.8)});
+  // highlight
+  const hlOn=S.hl&&now-S.hlT<4000;
+  for(const k in byKey){if(k==='lid')continue;byKey[k].forEach(m=>{if(!m.material.emissive||m.material===shellMat||m.material===lidMat)return;
+    if(k==='led'&&m.geometry.type==='SphereGeometry')return;
+    m.material.emissive.setHex(hlOn&&k===S.hl&&Math.floor(now/250)%2===0?0xee9c24:0x000000)})}
+  if(S.hl&&!hlOn){if(S.hl==='led'&&S.demo<0)leds.forEach((l,i)=>setLed(i,false));grid.querySelectorAll('.part').forEach(x=>x.classList.remove('on'));S.hl=null}
+  if(hlOn&&S.hl==='led')leds.forEach((l,i)=>setLed(i,Math.floor(now/250)%2===0));
+  ctl.update();R.render(scene,cam);
+  // labels
+  const w=stage.clientWidth,h=stage.clientHeight;
+  LBL.forEach(o=>{v.set(...o.a);v.y+=G[o.g].position.y;if(o.g==='lids'){v.y+=lidState[1]*2.2;v.z-=lidState[1]*3}
+    v.project(cam);const vis=S.labels&&v.z<1&&(S.xray||['magnet','usb','cells'].includes(o.k));
+    o.el.style.opacity=vis?1:0;o.el.style.transform=`translate(${(v.x*.5+.5)*w}px,${(-v.y*.5+.5)*h}px) translate(-50%,-130%)`;o.el.classList.toggle('hl',o.k===S.hl)});
+  requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}catch(err){const d=document.createElement('div');d.className='loading';d.textContent='3D 出錯：'+err.message;stage.appendChild(d)}}
+}
+</script>
+</body>
+</html>
