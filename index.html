@@ -259,14 +259,15 @@ const dbHas=q=>{const n=[NZ(q)];return !!n[0]&&DBT.some(t=>hitT(n,t))};
 /* ---------- 🤖 AI 帳戶：用家自己嘅 API Key（OpenAI 相容 chat/completions），Key 只存本機 ---------- */
 const AIP={deepseek:{n:"DeepSeek",e:"🐋",tip:"推薦・平・識睇相",url:"https://api.deepseek.com/chat/completions",m:"deepseek-flash",k:"https://platform.deepseek.com/api_keys"},
 qwen:{n:"通義千問",e:"☁️",tip:"阿里雲國際版",url:"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",m:"qwen3-vl-plus",k:"https://www.alibabacloud.com/help/zh/model-studio/get-api-key"},
+gemini:{n:"Gemini",e:"✨",tip:"Google・識睇相",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",m:"gemini-3.8-flash",k:"https://aistudio.google.com/apikey"},
 openrouter:{n:"OpenRouter",e:"🔀",tip:"一個 Key 用多款 AI",url:"https://openrouter.ai/api/v1/chat/completions",m:"deepseek/deepseek-v4.1-flash",k:"https://openrouter.ai/keys"},
 custom:{n:"自訂",e:"⚙️",tip:"OpenAI 相容服務",url:"",m:"",k:""}};
 const aiOn=()=>!!(S.ai&&S.ai.ok&&S.ai.key),aiName_=()=>(AIP[S.ai.p]||AIP.deepseek).n;
 async function aiCall(msgs,o){o=o||{};const A=o.cfg||S.ai,P=AIP[A.p]||AIP.deepseek,url=A.p=="custom"?A.url:P.url,model=A.model||P.m,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),o.to||60000);let r;
-try{r=await fetch(url,{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+A.key},body:JSON.stringify({model,messages:msgs,temperature:.2,max_tokens:o.max||900})})}
+try{r=await fetch(url,{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+A.key},body:JSON.stringify(Object.assign({model,messages:msgs,temperature:.2,max_tokens:o.max||900},/^gemini/i.test(model)?{reasoning_effort:"low"}:{}))})}
 catch(e){clearTimeout(tm);throw new Error(e.name=="AbortError"?"AI 回覆太慢，請再試":"連唔到 AI，請檢查網絡（或者呢個服務唔畀網頁直接連）")}
 clearTimeout(tm);let j={};try{j=await r.json()}catch(e){}
-if(!r.ok){const m=j.error&&(j.error.message||j.error)||"";throw new Error(({400:"AI 唔接受呢個請求（模型可能唔識睇相）",401:"API Key 唔啱，請檢查",402:"AI 帳戶餘額唔夠，請先增值",403:"呢個 Key 冇權限用呢個模型",404:"網址或者模型名稱唔啱",429:"用得太密或者額度用晒，遲啲再試"})[r.status]||("AI 出錯（"+r.status+"）"+String(m).slice(0,60)))}
+if(!r.ok){const m=j.error&&(j.error.message||j.error)||"";if(/location is not supported|not available in your (country|region)/i.test(String(m)))throw new Error("呢個 AI 唔支援你而家所在地區（例如香港），可能要開 VPN 或改用其他 AI");throw new Error(({400:"AI 唔接受呢個請求（模型可能唔識睇相）",401:"API Key 唔啱，請檢查",402:"AI 帳戶餘額唔夠，請先增值",403:"呢個 Key 冇權限用呢個模型",404:"網址或者模型名稱唔啱",429:"用得太密或者額度用晒，遲啲再試"})[r.status]||("AI 出錯（"+r.status+"）"+String(m).slice(0,60)))}
 const c=j.choices&&j.choices[0]&&j.choices[0].message||{},t=c.content,txt=Array.isArray(t)?t.map(x=>x.text||"").join(""):String(t||"");return txt.trim()?txt:String(c.reasoning_content||c.reasoning||"")}
 function pickJSON(t){t=String(t||"").replace(/<think>[\s\S]*?<\/think>/g,"").replace(/```(?:json)?/gi,"").replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
 const C=[];for(let i=0;i<t.length;i++){if(t[i]!="{")continue;let d=0,q=0;for(let k=i;k<t.length;k++){const ch=t[k];if(q){if(ch=="\\")k++;else if(ch=='"')q=0;continue}if(ch=='"')q=1;else if(ch=="{")d++;else if(ch=="}"&&--d==0){C.push(t.slice(i,k+1));break}}}
@@ -341,7 +342,7 @@ im.onload=()=>{let flat=0;try{const c=document.createElement("canvas");c.width=c
 async function analyze(){if(!U.batch.length||busy)return;try{speechSynthesis.speak(new SpeechSynthesisUtterance(""))}catch(e){}
 const useAI=aiOn()&&U.batch.some(b=>b.i==null);U.aiBusy=useAI;busy=1;render();
 setTimeout(()=>{const b=$("#pb");if(b){if(useAI)b.style.transition="width 15s cubic-bezier(.1,.6,.3,1)";b.style.width=useAI?"92%":"100%"}},50);
-let res,err="";
+let res,err="";const t0=Date.now();
 if(useAI){say("等等，A I 睇緊你碟餸。");
 res=await Promise.all(U.batch.map(async b=>{if(b.i!=null)return{i:b.i,ph:b.ph,sim:0};if(!b.d){b.bad=1;return null}
 try{const j=await aiJSON(imgMsg(foodPrompt(),b.d));if(isNo(j.food)||(!j.name&&!isYes(j.food))){b.bad=1;return null}return{i:aiFood(await aiFill(j)),ph:b.ph,ai:1}}catch(e){err=e.message;return null}}));res=res.filter(Boolean)}
@@ -351,7 +352,7 @@ if(!res.length){unclear=nBad?1:0;render();
 if(err){sheet(`<div class="center" style="font-size:3em;margin:8px 0">😵</div><h1 class="center">AI 暫時用唔到</h1><p class="lead center">${esc(err)}</p><button class="cta" onclick="closeOv();analyze()">再試一次</button><button class="cta blue" onclick="nameSheet()">⌨️ 手動輸入食物名稱</button><button class="link" onclick="closeOv()">返去</button>`);say("A I 暫時用唔到，可以再試，或者手動輸入食物名稱。")}
 else say("有張相睇唔清楚係咩餸，可以再影，或者手動輸入食物名稱。");return}
 if(nBad||err)toast(`有 ${U.batch.length+nBad-res.length} 張認唔到，已略過`);
-U.res=res;
+U.res=res;U.aiSec=useAI?((Date.now()-t0)/1000).toFixed(1):0;
 U.res.forEach(x=>{const f=FOODS[x.i],a=assess(f);S.dlog.push({d:dd(),t:new Date().toTimeString().slice(0,5),n:f.n,w:a.w});if(a.w=="r")notify(`${S.nick||"長者"}想食「${f.n}」，系統判斷係紅燈`,"food")});
 S.dlog=S.dlog.slice(-20);save();render();sayResult()}
 function nameSheet(q,msg){const N=s=>String(s).replace(/鷄/g,"雞").replace(/\s/g,""),k=q?N(q):"",hits=k?FOODS.map((f,i)=>[f,i]).filter(([f])=>!f.ai&&(N(f.n).includes(k)||k.includes(N(f.n)))).slice(0,6):[],AI=aiOn(),qs=esc(String(q||"").replace(/['"\\<>&]/g,"")),aq=`aiNameAsk($('#fq').value||'${qs}')`;
@@ -373,7 +374,7 @@ ${R.map(dishCard).join("")}
 <button class="cta blue" onclick="detailSheet()">📊 睇食物詳細指標</button>
 <button class="cta" onclick="U.batch=[];U.res=[];go('home')">知道喇</button>
 <div style="display:flex"><button class="link" onclick="shareCare()">📲 話畀屋企人知</button><button class="link" onclick="U.batch=[];U.res=[];go('diet')">📸 再影過</button></div>
-<p class="hint">📚 標示嘅提示來自資料庫（${DB.f.length} 樣食物、${DB.d.length} 條藥物規則，來源見「詳細指標」）。⚠️ 嘌呤／GI／熱量／膽固醇分級係草稿標準，待營養師及醫生審核。建議只供參考，唔可以代替醫生或藥劑師意見。</p>`}
+${U.aiSec?`<p class="hint center">⏱ ${esc(aiName_())}（${esc(S.ai.model||(AIP[S.ai.p]||{}).m||"")}）用咗 ${U.aiSec} 秒分析</p>`:""}<p class="hint">📚 標示嘅提示來自資料庫（${DB.f.length} 樣食物、${DB.d.length} 條藥物規則，來源見「詳細指標」）。⚠️ 嘌呤／GI／熱量／膽固醇分級係草稿標準，待營養師及醫生審核。建議只供參考，唔可以代替醫生或藥劑師意見。</p>`}
 function dishCard(x){const a=x.a,C={r:"var(--r)",y:"var(--w)",g:"var(--g)","":"var(--m)"};
 return `<div class="card" style="border-left:10px solid ${C[a.w]}"><div class="row" style="gap:12px">${x.ph?`<img src="${x.ph}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:`<span style="font-size:2.4em">${x.f.e}</span>`}<div style="flex:1"><b style="font-size:1.25em">${esc(x.f.n)}</b>${x.sim?`<br><small>示範識別（隨機配對）</small>`:""}${x.f.dbonly?`<br><span class="aib db">📚 資料庫查詢</span>`:x.f.ai||x.ai?`<br><span class="aib">🤖 AI 識別${x.f.ai?"・數值係估算":""}</span>`:""}${x.f.sf?`<br><span class="aib db">📝 包裝寫住：無糖</span>`:""}${x.f.txt?`<br><small>📝 讀到嘅字：${esc(x.f.txt.slice(0,80))}${x.f.txt.length>80?"…":""}</small>`:""}${x.f.nut&&x.f.nut.sugar!=null?`<br><small>營養標籤：糖 ${x.f.nut.sugar} 克／100${x.f.nut.kcal!=null?`，能量 ${x.f.nut.kcal} 千卡`:""}${x.f.nut.sodium!=null?`，鈉 ${x.f.nut.sodium} 毫克`:""}</small>`:""}${(x.f.ing||[]).length?`<br><small>AI 對應資料庫：${x.f.ing.map(esc).join("、")}</small>`:""}${x.ph||x.f.ai?`<br><button class="link" style="display:inline;width:auto;padding:4px 0;font-size:.85em" onclick="U.fix=${x.k};nameSheet()">唔係呢樣？改</button>`:""}</div><span class="badge ${a.w=="g"?"":a.w}" style="font-size:1em;padding:6px 12px">${vtx(a)}</span></div>
 ${a.rows.length||a.notes.length?`<div class="list" style="margin-top:8px">${a.rows.map(r=>`<div class="nr"><span class="ld ${r.c}"></span><span class="m">${r.n}<small>${esc(r.t)}</small></span><span class="badge ${r.c==""?"m":r.c=="g"?"":r.c}">${esc(r.lv)}</span></div>`).join("")}${a.notes.map(n=>`<div class="nr"><span class="ld ${n[0]}"></span><span class="m" style="font-weight:600;font-size:.9em">${esc(n[1])}</span></div>`).join("")}</div>`:""}</div>`}
@@ -510,7 +511,7 @@ const MEDP=`呢張係藥盒或者藥袋標籤。只抄標籤上面寫明嘅資�
 欄位意思：n＝藥名（照標籤寫，英文學名優先）；dn＝每次劑量數字；du＝mg、mcg、g、ml、IU、粒、片 其中一個；fr＝d1（每日1次）、d2（每日2次）、d3（每日3次）、d4（每日4次）、am（每朝1次）、pm（每晚1次）、bed（睡前1次）、qd（隔日1次）、w1（每星期1次）其中一個，標籤冇寫就 null；lk＝藥物外觀（標籤有寫先填，冇就 ""）；u＝用途類別，例如 降血壓藥、降糖藥、痛風藥、降膽固醇藥、控糖針，唔肯定就 ""。`;
 async function ocrMed(inp){const f=inp.files&&inp.files[0];if(!f)return;const AI=aiOn();sheet(`<div class="center" style="font-size:3em;margin-top:10px">${AI?"🤖":"🔍"}</div><h1 class="center">${AI?"AI 讀緊藥盒標籤…":"識別緊藥盒標籤…"}</h1><p class="lead center">藥名、劑量、食幾多次</p>`,{lock:1});
 if(!AI)return setTimeout(()=>medForm({...OCRS[OCRi++%OCRS.length],ocr:1}),1200);
-try{const j=await aiJSON(imgMsg(MEDP,await fileData(f)));if(!j||!j.n)return medEntry(U.from,"AI 睇唔到藥名，請影清楚啲，或者用手動錄入");
+const t1=Date.now();try{const j=await aiJSON(imgMsg(MEDP,await fileData(f)));U.ocrSec=((Date.now()-t1)/1000).toFixed(1);if(!j||!j.n)return medEntry(U.from,"AI 睇唔到藥名，請影清楚啲，或者用手動錄入");
 const fr=FR.some(x=>x[0]==j.fr&&!["qh","dx"].includes(x[0]))?j.fr:null,du=UNITS.includes(j.du)?j.du:"mg",dn=num(j.dn),sl=(FR.find(x=>x[0]==(fr||"d1"))||FR[0])[2];
 medForm({n:String(j.n).trim().slice(0,60),dn:dn==null?"":dn,du,fr:fr||"d1",sl,frn:!fr,lk:String(j.lk||"").trim().slice(0,40),u:String(j.u||"").trim().slice(0,10),ocr:2})}
 catch(e){medEntry(U.from,"❌ "+e.message)}}
@@ -520,7 +521,7 @@ function durationLabel(v){return v>=60?`${Math.floor(v/60)} 小時${v%60?` ${v%6
 function wheelTime(el){const items=[...el.querySelectorAll(".wheel-item")];if(!items.length)return;const idx=Math.max(0,Math.min(items.length-1,Math.round(el.scrollTop/30)));items.forEach((it,i)=>it.classList.toggle("selected",i===idx));const val=items[idx].dataset.value,key=el.dataset.key,field=el.dataset.field;if(key.startsWith("slot:")||key.startsWith("meal:")){const i=+key.split(":")[1],t=(key[0]=="s"?S.times:S.meal)[i];if(!t)return;const p=t.t.split(":");p[field==="hour"?0:1]=val;t.t=p.join(":");save();const label=el.closest(".field,.card")?.querySelector(".time-label");if(label)label.textContent=t.t}else if(key==="pre"||key==="nd"){const cur=+S[key]||0,hh=Math.floor(cur/60),mm=cur%60;S[key]=field==="hour"?+val*60+mm:hh*60+ +val;save();const lab=el.closest(".field")?.querySelector(".duration-label");if(lab)lab.textContent=durationLabel(S[key])}}
 function medForm(pre,idx){U.draft=Object.assign({n:"",dn:"",du:"mg",fr:"d1",wd:new Date().getDay(),f:"",lk:"",more:0,idx:idx==null?-1:idx},pre||{});drawForm()}
 function drawForm(err){const D=U.draft,auto=(MU.find(r=>r[0].test(D.n||""))||[])[1],fv=D.f||(auto=="控糖針"?"針劑":"藥丸");
-sheet(`<h1>${D.idx>=0?"改藥物資料":"藥物資料"}</h1>${D.ocr==2?`<div class="alert">🤖 AI 讀到標籤：請逐項同藥盒對一對，有錯就改，啱先儲存${D.frn?"<br><b style='color:var(--r)'>標籤上搵唔到「食幾多次」，請跟醫生指示揀</b>":""}</div>`:D.ocr?`<div class="alert">📷 已識別（示範）：請檢查，有錯就改，啱先儲存</div>`:""}
+sheet(`<h1>${D.idx>=0?"改藥物資料":"藥物資料"}</h1>${D.ocr==2?`<div class="alert">🤖 AI 讀到標籤${U.ocrSec?`（${esc(aiName_())} 用咗 ${U.ocrSec} 秒）`:""}：請逐項同藥盒對一對，有錯就改，啱先儲存${D.frn?"<br><b style='color:var(--r)'>標籤上搵唔到「食幾多次」，請跟醫生指示揀</b>":""}</div>`:D.ocr?`<div class="alert">📷 已識別（示範）：請檢查，有錯就改，啱先儲存</div>`:""}
 <div class="field"><b>藥名 *</b><input id="mn" value="${esc(D.n)}" placeholder="例如：Metformin" oninput="U.draft.n=this.value"${err?' style="border-color:var(--r)"':""}>${err?`<small style="color:var(--r)">請填藥名</small>`:""}</div>
 <div class="field"><b>劑量（選填）</b><div style="display:flex;gap:8px"><input id="dn" type="number" inputmode="decimal" min="0" step="any" value="${esc(D.dn)}" placeholder="數字" oninput="U.draft.dn=this.value" style="flex:1.3"><select id="du" aria-label="單位" onchange="U.draft.du=this.value" style="flex:1">${UNITS.map(u=>`<option ${D.du==u?"selected":""}>${u}</option>`).join("")}</select></div></div>
 <div class="field"><b>食幾多次</b>${(()=>{const btn=x=>`<button class="${D.fr==x[0]?"on":""}" onclick="U.draft.fr='${x[0]}';U.draft.sl=${JSON.stringify(x[0]=="qh"?qhSlots(+D.nh||6):x[2])};${FR_MAIN.includes(x[0])?"U.draft.oth=0;":""}drawForm()">${x[1]}</button>`,oth=D.oth||!FR_MAIN.includes(D.fr);
