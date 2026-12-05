@@ -252,7 +252,7 @@ const DDT=DB.d.map(r=>[r[3],...String(r[4]||"").split("、")].map(NZ).filter(Boo
 const hitT=(names,terms)=>names.some(n=>terms.some(t=>t==n||(t.length>=2&&n.includes(t))));
 const CNM=k=>(CONDS.find(x=>x[0]==k)||[])[2]||k;
 function dbRows(f,all){const names=[f.n,...(f.ing||[])].map(NZ).filter(Boolean),out=[],seen=new Set(),ord={r:0,y:1,g:2};
-DB.f.forEach((r,i)=>{if((all||S.conds.includes(r[2]))&&hitT(names,DBT[i])){const k=r[2]+"|"+r[0];if(!seen.has(k)){seen.add(k);out.push(r)}}});return out.sort((a,b)=>ord[a[3]]-ord[b[3]])}
+DB.f.forEach((r,i)=>{if(f.sf&&SUGAR.has(r[0]))return;if((all||S.conds.includes(r[2]))&&hitT(names,DBT[i])){const k=r[2]+"|"+r[0];if(!seen.has(k)){seen.add(k);out.push(r)}}});return out.sort((a,b)=>ord[a[3]]-ord[b[3]])}
 function dbDrug(f){const names=[f.n,...(f.ing||[])].map(NZ).filter(Boolean),out=[];S.meds.forEach(m=>DB.d.forEach((d,i)=>{try{if(new RegExp(d[0],"i").test(m.n)&&hitT(names,DDT[i])&&!out.some(o=>o.d==d))out.push({m,d})}catch(e){}}));return out}
 const dbHas=q=>{const n=[NZ(q)];return !!n[0]&&DBT.some(t=>hitT(n,t))};
 
@@ -282,9 +282,11 @@ const isNo=v=>v===false||/^(false|no|否|唔係|不是)$/i.test(String(v).trim()
 /* AI 只俾數值，分級仍然由 App 用草稿標準計 */
 const LVL={pu:v=>v<50?"低":v<=150?"中":"高",gi:v=>v<=55?"低":v<70?"中":"高",kc:v=>v<100?"低":v<=250?"中":"高",ch:v=>v<50?"低":v<150?"中":"高"};
 function foodPrompt(q){return `你係香港長者飲食助手。${q?`食物名稱：「${q}」。`:"請睇呢張相入面嘅餸菜（只認最主要嗰碟）。"}
-只回覆一個 JSON object，格式同下面例子一樣（例子數值只係示範，要換做你嘅答案）：
-{"food":true,"name":"白灼菜心","emoji":"🥬","pu":30,"gi":15,"kc":60,"ch":0,"al":[],"fat":false,"dr":[],"ing":["深綠色蔬菜"]}
-欄位意思：food＝${q?"係唔係食物":"相入面有冇睇得清楚嘅食物"}（true 或 false）；name＝繁體中文、香港叫法；emoji＝一個 emoji；pu＝每100克嘌呤（毫克）；gi＝升糖指數；kc＝一份大約幾多千卡；ch＝一份膽固醇（毫克）；al＝可能含有嘅致敏原，只可以用 "peanut"、"egg"、"gluten"；fat＝係咪好油膩（true 或 false）；dr＝同以下藥物有冇已知嘅食物相互作用，有就每項寫一句簡單廣東話提示，冇就 []；ing＝呢碟嘢入面有齊嘅食物或材料，只可以由下面「資料庫清單」揀，照清單原字寫，冇就 []。
+${q?"":`第一步：逐字讀晒相入面所有字，包括包裝、標籤、餐牌上面嘅細字、角落嘅小標誌（例如「無糖」「低糖」「少甜」「低鈉」「低脂」「走甜」）同營養標籤數字，全部寫入 txt。
+第二步：根據呢啲字判斷。包裝寫明嘅資料（例如「無糖」、營養標籤每100毫升／克嘅糖、熱量、鈉）一定要跟，唔好用一般同類產品嘅印象去估。name 要包埋呢啲字，例如「無糖烏龍茶」。
+`}只回覆一個 JSON object，格式同下面例子一樣（例子數值只係示範，要換做你嘅答案）：
+{"food":true,"name":"白灼菜心","emoji":"🥬","txt":"","nut":{"sugar":null,"kcal":null,"sodium":null},"pu":30,"gi":15,"kc":60,"ch":0,"al":[],"fat":false,"dr":[],"ing":["深綠色蔬菜"]}
+欄位意思：txt＝相入面讀到嘅所有字（冇就 ""）；nut＝營養標籤每100毫升或100克嘅 sugar（糖，克）、kcal（能量，千卡）、sodium（鈉，毫克），睇唔到就 null；food＝${q?"係唔係食物":"相入面有冇睇得清楚嘅食物"}（true 或 false）；name＝繁體中文、香港叫法；emoji＝一個 emoji；pu＝每100克嘌呤（毫克）；gi＝升糖指數；kc＝一份大約幾多千卡；ch＝一份膽固醇（毫克）；al＝可能含有嘅致敏原，只可以用 "peanut"、"egg"、"gluten"；fat＝係咪好油膩（true 或 false）；dr＝同以下藥物有冇已知嘅食物相互作用，有就每項寫一句簡單廣東話提示，冇就 []；ing＝呢碟嘢入面有齊嘅食物或材料，只可以由下面「資料庫清單」揀，照清單原字寫，冇就 []。
 資料庫清單：${[...new Set(DB.f.filter(r=>!S.conds.length||S.conds.includes(r[2])).map(r=>r[0]))].join("、")}
 長者食緊嘅藥：${S.meds.map(m=>m.n).join("、")||"冇"}
 pu、gi、kc、ch 一定要按常見食譜同一般份量畀一個合理嘅估算數字（例如牛奶類嘌呤好低、汽水 GI 高），唔好留空；只有唔係食物先填 null。只填數字，唔好寫單位。`}
@@ -292,15 +294,18 @@ const ALN={peanut:"花生",egg:"雞蛋",gluten:"麩質"};
 /* AI 第一次冇畀數值 → 再問一次淨係補估；仲係冇就由資料庫對應材料推算 */
 async function aiFill(j){const miss=["pu","gi","kc","ch"].filter(k=>num(j[k])==null);if(!miss.length||!j.name)return j;
 try{const k=await aiJSON([{role:"user",content:`食物：「${j.name}」${(j.ing||[]).length?`（材料：${j.ing.join("、")}）`:""}。請按常見食譜同一般份量，估算以下數值，一定要畀數字，唔好留空：${miss.map(m=>({pu:"pu＝每100克嘌呤（毫克）",gi:"gi＝升糖指數",kc:"kc＝一份大約幾多千卡",ch:"ch＝一份膽固醇（毫克）"})[m]).join("；")}。只回覆 JSON，例如 {"${miss[0]}":10}`}],{max:1500});miss.forEach(m=>{if(num(k[m])!=null)j[m]=k[m]})}catch(e){}return j}
-function dbLv(f){const names=[f.n,...(f.ing||[])].map(NZ).filter(Boolean),hit=k=>DB.f.filter((r,i)=>r[2]==k&&hitT(names,DBT[i])),M={r:"高",y:"中",g:"低"},o={};
+function dbLv(f){const names=[f.n,...(f.ing||[])].map(NZ).filter(Boolean),hit=k=>DB.f.filter((r,i)=>r[2]==k&&!(f.sf&&SUGAR.has(r[0]))&&hitT(names,DBT[i])),M={r:"高",y:"中",g:"低"},o={};
 const g=hit("gout");if(g.length)o.pu=g.map(r=>M[r[3]]).sort((a,b)=>"高中低".indexOf(a)-"高中低".indexOf(b))[0];
 const gi=hit("dm").map(r=>+(r[5].match(/GI (\d+)/)||[])[1]).filter(x=>x>0);if(gi.length)o.gi=LVL.gi(Math.max(...gi));
 const ch=hit("chol").map(r=>+(r[5].match(/約 (\d+) 毫克/)||[])[1]).filter(x=>x>=0);if(ch.length)o.ch=LVL.ch(Math.max(...ch));return o}
-function aiFood(j){const nm=String(j.name||"").trim().slice(0,20)||"未知食物",ing=(Array.isArray(j.ing)?j.ing:[]).map(x=>String(x).trim()).filter(x=>x&&DB.f.some(r=>r[0]==x)).slice(0,12),hit=FOODS.findIndex(f=>!f.ai&&NZ(f.n)==NZ(nm));if(hit>=0&&!ing.length)return hit;
+const SUGAR=new Set(["含糖飲品","汽水","果汁","三合一咖啡","糖果"]);
+const SFRE=/無糖|零糖|不含糖|冇糖|走甜|0\s*糖|sugar[\s-]*free|no\s+(added\s+)?sugar|unsweetened|zero\s+sugar/i;
+function aiFood(j){const txt=String(j.txt||"").replace(/\s+/g," ").trim().slice(0,300),nut=j.nut&&typeof j.nut=="object"?j.nut:{},sug=num(nut.sugar),sf=SFRE.test(txt+" "+(j.name||""))||(sug!=null&&sug<=0.5);
+if(sf)j.ing=(Array.isArray(j.ing)?j.ing:[]).filter(x=>!SUGAR.has(String(x).trim()));const nm=String(j.name||"").trim().slice(0,20)||"未知食物",ing=(Array.isArray(j.ing)?j.ing:[]).map(x=>String(x).trim()).filter(x=>x&&DB.f.some(r=>r[0]==x)).slice(0,12),hit=FOODS.findIndex(f=>!f.ai&&NZ(f.n)==NZ(nm));if(hit>=0&&!ing.length)return hit;
 const lv={},v={};["pu","gi","kc","ch"].forEach(x=>{const n=num(j[x]);if(n!=null&&n>=0){v[x]=Math.round(n);lv[x]=LVL[x](n)}});
 const al=(Array.isArray(j.al)?j.al:[]).filter(a=>ALN[a]);
-const dl=dbLv({n:nm,ing}),src={};Object.keys(dl).forEach(k=>{if(!lv[k]){lv[k]=dl[k];src[k]="db"}});
-FOODS.push({n:nm,e:[...String(j.emoji||"🍽️")].slice(0,2).join(""),lv,v,lsrc:src,kc:v.kc,tg:al,al:al.map(a=>ALN[a]),fat:isYes(j.fat)?1:0,dr:(Array.isArray(j.dr)?j.dr:[]).map(x=>String(x).slice(0,80)).filter(Boolean).slice(0,3),ing,ai:1});return FOODS.length-1}
+const dl=dbLv({n:nm,ing,sf}),src={};Object.keys(dl).forEach(k=>{if(!lv[k]){lv[k]=dl[k];src[k]="db"}});
+FOODS.push({n:nm,e:[...String(j.emoji||"🍽️")].slice(0,2).join(""),lv,v,lsrc:src,txt,sf:sf?1:0,nut:{sugar:sug,kcal:num(nut.kcal),sodium:num(nut.sodium)},kc:v.kc,tg:al,al:al.map(a=>ALN[a]),fat:isYes(j.fat)?1:0,dr:(Array.isArray(j.dr)?j.dr:[]).map(x=>String(x).slice(0,80)).filter(Boolean).slice(0,3),ing,ai:1});return FOODS.length-1}
 function assess(f){const L=f.lv||{},rows=[],notes=[],ks=S.conds.flatMap(c=>CI[c]||[]),show=ks.length?ks:["pu","gi","kc","ch"];
 show.forEach(k=>{const lv=L[k],e=lv&&EFF[k][lv];rows.push({n:GRADE[k].n,lv:lv||"未有資料",c:e&&ks.length?e[0]:"",t:(e?e[1]:f.ai?"AI 估算唔到，請參考下面資料庫提示":"資料庫未有呢項，待補")+(f.lsrc&&f.lsrc[k]?"（由資料庫材料推算）":"")})});
 Object.entries(ALG).forEach(([c,[tg,nm]])=>{if(S.conds.includes(c)&&(f.tg||[]).includes(tg))rows.unshift({n:"致敏原",lv:"含"+nm.replace(/（.*）/,""),c:"r",t:`你對${nm}過敏，食咗可能有過敏反應，請唔好食`})});
@@ -329,7 +334,7 @@ function addFood(i,src){if(U.fix!=null&&U.res[U.fix]){const x=U.res[U.fix];U.res
 U.batch.push({ph:null,i,src:src||"pick"});unclear=0;closeOv();render();toast("已加入："+FOODS[i].n)}
 function pic(inp){const fs=[...(inp.files||[])];if(!fs.length)return;unclear=0;let left=fs.length;
 fs.forEach(f=>{const url=URL.createObjectURL(f),im=new Image(),fin=(ok,d)=>{if(ok)U.batch.push({ph:url,i:null,src:"photo",d});else unclear=1;if(--left==0){render();say(unclear?"有張相睇唔清楚，可以再影，或者手動輸入食物名稱。":"影好咗。影晒就撳完成拍攝。")}};
-im.onload=()=>{let flat=0;try{const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");x.drawImage(im,0,0,24,24);const d=x.getImageData(0,0,24,24).data,n=d.length/4;let a=0,q=0;for(let k=0;k<d.length;k+=4){const y=.3*d[k]+.59*d[k+1]+.11*d[k+2];a+=y;q+=y*y}const m=a/n;flat=Math.sqrt(Math.max(0,q/n-m*m))<14||m<25||m>245}catch(e){}let d="";try{d=shrink(im)}catch(e){}fin(aiOn()?!!d:!flat,d)};im.onerror=()=>fin(0);im.src=url})}
+im.onload=()=>{let flat=0;try{const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");x.drawImage(im,0,0,24,24);const d=x.getImageData(0,0,24,24).data,n=d.length/4;let a=0,q=0;for(let k=0;k<d.length;k+=4){const y=.3*d[k]+.59*d[k+1]+.11*d[k+2];a+=y;q+=y*y}const m=a/n;flat=Math.sqrt(Math.max(0,q/n-m*m))<14||m<25||m>245}catch(e){}let d="";try{d=shrink(im,1600)}catch(e){}fin(aiOn()?!!d:!flat,d)};im.onerror=()=>fin(0);im.src=url})}
 async function analyze(){if(!U.batch.length||busy)return;try{speechSynthesis.speak(new SpeechSynthesisUtterance(""))}catch(e){}
 const useAI=aiOn()&&U.batch.some(b=>b.i==null);U.aiBusy=useAI;busy=1;render();
 setTimeout(()=>{const b=$("#pb");if(b){if(useAI)b.style.transition="width 15s cubic-bezier(.1,.6,.3,1)";b.style.width=useAI?"92%":"100%"}},50);
@@ -367,7 +372,7 @@ ${R.map(dishCard).join("")}
 <div style="display:flex"><button class="link" onclick="shareCare()">📲 話畀屋企人知</button><button class="link" onclick="U.batch=[];U.res=[];go('diet')">📸 再影過</button></div>
 <p class="hint">📚 標示嘅提示來自資料庫（${DB.f.length} 樣食物、${DB.d.length} 條藥物規則，來源見「詳細指標」）。⚠️ 嘌呤／GI／熱量／膽固醇分級係草稿標準，待營養師及醫生審核。建議只供參考，唔可以代替醫生或藥劑師意見。</p>`}
 function dishCard(x){const a=x.a,C={r:"var(--r)",y:"var(--w)",g:"var(--g)","":"var(--m)"};
-return `<div class="card" style="border-left:10px solid ${C[a.w]}"><div class="row" style="gap:12px">${x.ph?`<img src="${x.ph}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:`<span style="font-size:2.4em">${x.f.e}</span>`}<div style="flex:1"><b style="font-size:1.25em">${esc(x.f.n)}</b>${x.sim?`<br><small>示範識別（隨機配對）</small>`:""}${x.f.dbonly?`<br><span class="aib db">📚 資料庫查詢</span>`:x.f.ai||x.ai?`<br><span class="aib">🤖 AI 識別${x.f.ai?"・數值係估算":""}</span>`:""}${(x.f.ing||[]).length?`<br><small>AI 對應資料庫：${x.f.ing.map(esc).join("、")}</small>`:""}${x.ph||x.f.ai?`<br><button class="link" style="display:inline;width:auto;padding:4px 0;font-size:.85em" onclick="U.fix=${x.k};nameSheet()">唔係呢樣？改</button>`:""}</div><span class="badge ${a.w=="g"?"":a.w}" style="font-size:1em;padding:6px 12px">${vtx(a)}</span></div>
+return `<div class="card" style="border-left:10px solid ${C[a.w]}"><div class="row" style="gap:12px">${x.ph?`<img src="${x.ph}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:`<span style="font-size:2.4em">${x.f.e}</span>`}<div style="flex:1"><b style="font-size:1.25em">${esc(x.f.n)}</b>${x.sim?`<br><small>示範識別（隨機配對）</small>`:""}${x.f.dbonly?`<br><span class="aib db">📚 資料庫查詢</span>`:x.f.ai||x.ai?`<br><span class="aib">🤖 AI 識別${x.f.ai?"・數值係估算":""}</span>`:""}${x.f.sf?`<br><span class="aib db">📝 包裝寫住：無糖</span>`:""}${x.f.txt?`<br><small>📝 讀到嘅字：${esc(x.f.txt.slice(0,80))}${x.f.txt.length>80?"…":""}</small>`:""}${x.f.nut&&x.f.nut.sugar!=null?`<br><small>營養標籤：糖 ${x.f.nut.sugar} 克／100${x.f.nut.kcal!=null?`，能量 ${x.f.nut.kcal} 千卡`:""}${x.f.nut.sodium!=null?`，鈉 ${x.f.nut.sodium} 毫克`:""}</small>`:""}${(x.f.ing||[]).length?`<br><small>AI 對應資料庫：${x.f.ing.map(esc).join("、")}</small>`:""}${x.ph||x.f.ai?`<br><button class="link" style="display:inline;width:auto;padding:4px 0;font-size:.85em" onclick="U.fix=${x.k};nameSheet()">唔係呢樣？改</button>`:""}</div><span class="badge ${a.w=="g"?"":a.w}" style="font-size:1em;padding:6px 12px">${vtx(a)}</span></div>
 ${a.rows.length||a.notes.length?`<div class="list" style="margin-top:8px">${a.rows.map(r=>`<div class="nr"><span class="ld ${r.c}"></span><span class="m">${r.n}<small>${esc(r.t)}</small></span><span class="badge ${r.c==""?"m":r.c=="g"?"":r.c}">${esc(r.lv)}</span></div>`).join("")}${a.notes.map(n=>`<div class="nr"><span class="ld ${n[0]}"></span><span class="m" style="font-weight:600;font-size:.9em">${esc(n[1])}</span></div>`).join("")}</div>`:""}</div>`}
 function detailSheet(){sheet(`<h1>食物詳細指標</h1><p class="hint">分級係<b>草稿標準，待營養師及醫生審核</b>，未係正式專業標準。</p>
 ${U.res.some(x=>FOODS[x.i].ai&&!FOODS[x.i].dbonly)?`<div class="tip">🤖 有「AI 估算」嘅數值係 AI 估出嚟，分級再由 App 按下面草稿標準計，準確度未經驗證。</div>`:""}
