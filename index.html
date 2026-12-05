@@ -148,8 +148,9 @@ function cantoVoice(){const v=(window.speechSynthesis&&speechSynthesis.getVoices
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{VC=cantoVoice()};
 function sp(t){return t.replace(/🔴|🟡|🟢/g,m=>({"🔴":"紅燈，","🟡":"黃燈，","🟢":"綠燈，"})[m]).replace(/GLP-1/gi,"G L P 1").replace(/\bGI\b/g,"G I").replace(/[()（）]/g,"，").replace(/[^\u4e00-\u9fa5A-Za-z0-9，。：、%.,:\s]/g,"").replace(/\s+/g," ")}
 function say(t){if(!S.voice||!window.speechSynthesis)return;try{if(S.lang=="en")t=trs(t);speechSynthesis.cancel();const en=S.lang=="en",v=en?null:(VC||cantoVoice());(sp(t).match(/[^。！？\n]+[。！？]?/g)||[]).filter(x=>x.trim()).forEach(x=>{const u=new SpeechSynthesisUtterance(x);u.lang=en?"en-US":"zh-HK";if(v)u.voice=v;u.rate=en?.95:.82;u.pitch=1;u.volume=1;speechSynthesis.speak(u)})}catch(e){}}
-const spkI=()=>S.voice?"🔊":"🔇",spkL=()=>S.voice?"讀出嚟":"已靜音，撳一下開聲";
-function voiceOn(){if(!S.voice){S.voice=1;save();render();toast("🔊 已開聲")}}
+const spkI=()=>S.voice?"🔊":"🔇",spkL=()=>S.voice?"有聲：撳一下靜音":"已靜音：撳一下開聲";
+/* 喇叭掣＝聲音開關：🔊 有聲 → 撳一下變 🔇 靜音；🔇 → 撳一下開返聲並讀出呢頁 */
+function voiceTog(){if(S.voice){try{speechSynthesis.cancel()}catch(e){}S.voice=0;save();render();toast("🔇 已靜音");return false}S.voice=1;save();render();toast("🔊 已開聲");return true}
 function go(t){tab=t;resetScroll=1;hap();render()}
 function render(){
 document.documentElement.style.setProperty("--fs",S.role=="care"&&S.done?"17px":[18,21,25][S.sz]+"px");$("#v").className=!S.done||(S.role!="care"&&tab=="pill")?"fx":"";
@@ -215,7 +216,7 @@ function sheet(html,opt={}){const o=$("#ov");o.className="show";o.innerHTML=`<di
 function closeOv(){const o=$("#ov");o.className="";o.innerHTML=""}
 function steps(n,of){return `<div class="steps">${Array.from({length:of},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</div><div class="stepn">第 ${n} 步，共 ${of} 步</div>`}
 const full=html=>{const o=$("#ov");o.className="show";o.innerHTML=`<div class="full" role="dialog" aria-modal="true">${html}</div>`};
-function topBar(back,read,help){return `<div class="top">${back?`<button class="nback" onclick="U.batch=[];U.res=[];unclear=0;go('home')" data-say="返首頁">‹ 返首頁</button>`:"<span></span>"}<span class="hb">${read?`<button class="spk" aria-label="${spkL()}" onclick="voiceOn();${read}">${spkI()}</button>`:""}${help?`<button class="spk" aria-label="呢頁點用" onclick="${help}">💡</button>`:""}</span></div>`}
+function topBar(back,read,help){return `<div class="top">${back?`<button class="nback" onclick="U.batch=[];U.res=[];unclear=0;go('home')" data-say="返首頁">‹ 返首頁</button>`:"<span></span>"}<span class="hb">${read?`<button class="spk" aria-label="${spkL()}" onclick="if(voiceTog()){${read}}">${spkI()}</button>`:""}${help?`<button class="spk" aria-label="呢頁點用" onclick="${help}">💡</button>`:""}</span></div>`}
 function snooze(t){closeOv();clearTimeout(snz[t]);snz[t]=setTimeout(()=>due(t),6e5);toast("10 分鐘後再提你")}
 /* ================= 智膳 安藥盒 修改（按 2026-11 會議結論）================= */
 if(!S.ec||typeof S.ec!="object")S.ec={name:"",phone:""};
@@ -404,7 +405,7 @@ function prog(){const b=boxSlots(),j=injToday();return[b.filter(t=>boxDone(t.t))
 const lateOf=t=>{const d=new Date();return d.getHours()*60+d.getMinutes()-(+t.slice(0,2)*60+ +t.slice(3))>60};
 
 function home(){const nx=nextT(),d=new Date(),h=d.getHours(),g=h<12?["早晨呀","☀️"]:h<18?["午安呀","🌤️"]:["晚上好呀","🌙"],[n,tot]=prog();
-return`<div class="hh"><span class="date">${d.getMonth()+1}月${d.getDate()}日 星期${WD[d.getDay()]}</span><span class="hb"><button class="spk" id="readb" aria-label="${spkL()}" onclick="voiceOn();readHome()">${spkI()}</button><button class="spk" id="helpb" aria-label="教我點用" onclick="tour(0)">💡</button></span></div>
+return`<div class="hh"><span class="date">${d.getMonth()+1}月${d.getDate()}日 星期${WD[d.getDay()]}</span><span class="hb"><button class="spk" id="readb" aria-label="${spkL()}" onclick="if(voiceTog())readHome()">${spkI()}</button><button class="spk" id="helpb" aria-label="教我點用" onclick="tour(0)">💡</button></span></div>
 <h1 style="font-size:2.5em;margin-top:2vh">${g[0]}${S.nick?`，<br>${esc(S.nick)}`:""}！${g[1]}</h1><p class="sub" id="nextc" style="font-size:1.25em">${nx?`下餐食藥：${nx.l} ${hz(nx.t)}`:"今日啲藥食晒喇 ✅"}${tot?`<br><small>今日食咗 ${n} / ${tot} 次</small>`:""}</p>
 <button class="big" id="bFood" onclick="U.batch=[];U.res=[];busy=0;unclear=0;go('diet')"><span>🍲</span>食得醒D</button>
 <button class="big b" id="bMed" onclick="go('pill')"><span>💊</span>夠鐘食藥</button>
@@ -555,7 +556,7 @@ function ecSheet(){const E=U.ecd;sheet(`<h1>緊急聯絡人</h1><p class="lead">
 /* ---------- 屋企人專區：總覽／服藥記錄／飲食記錄／設定（參考智膳 v2.3） ---------- */
 const TABS=[["sum","🏠","總覽"],["mrec","💊","服藥記錄"],["drec","🍲","飲食記錄"],["set","⚙️","設定"]];
 const BAND={sum:["🏠","總覽","一眼睇晒今日食藥同飲食"],mrec:["💊","服藥記錄","每次食藥、漏服同通知"],drec:["🍲","飲食記錄","每碟餸嘅風險記錄"],set:["⚙️","設定","改資料、藥物、提醒同聯絡人"]};
-function ftop(k){const b=BAND[k];return `<div class="top"><button class="ghost" onclick="toElder()">👴 返長者畫面</button><span class="hb"><button class="spk" aria-label="${spkL()}" onclick="voiceOn();say('${b[1]}。${b[2]}')">${spkI()}</button><button class="spk" aria-label="呢頁點用" onclick="careHelp('${k}')">💡</button></span></div><p class="lead" style="margin-top:10px">👨‍👩‍👧 屋企人專區${S.nick?" · "+esc(S.nick):""}</p><h1 style="margin-top:0">${b[0]} ${b[1]}</h1><p class="sub">${b[2]}</p>`}
+function ftop(k){const b=BAND[k];return `<div class="top"><button class="ghost" onclick="toElder()">👴 返長者畫面</button><span class="hb"><button class="spk" aria-label="${spkL()}" onclick="if(voiceTog())say('${b[1]}。${b[2]}')">${spkI()}</button><button class="spk" aria-label="呢頁點用" onclick="careHelp('${k}')">💡</button></span></div><p class="lead" style="margin-top:10px">👨‍👩‍👧 屋企人專區${S.nick?" · "+esc(S.nick):""}</p><h1 style="margin-top:0">${b[0]} ${b[1]}</h1><p class="sub">${b[2]}</p>`}
 const W3={r:"紅燈",y:"黃燈",g:"綠燈"};
 const medRow=l=>`<div class="nr"><span class="t">${l.t}</span><span class="m">${l.d}<small>${esc(l.n)}</small></span><span class="badge ${l.s=="按時"?"":l.s=="遲服"?"y":"r"}">${l.s}</span></div>`;
 const dietRow=l=>`<div class="nr"><span class="t">${l.t}</span><span class="m">${esc(l.n)}<small>${l.d}</small></span><span class="badge ${l.w=="g"?"":l.w}">${W3[l.w]}</span></div>`;
@@ -609,7 +610,7 @@ ${R("▶","重睇首次設定","S.done=0;S.aiSeen=0;S.role='elder';tab='home';sa
 function readHome(){const nx=nextT();say((S.nick?S.nick+"，":"")+(nx?`下一次食藥係${nx.l}，${hz(nx.t)}。`:"今日啲藥食晒喇。")+"想睇餸就撳食得醒D，想睇藥盒就撳夠鐘食藥。")}
 function finishSetup(){S.done=1;S.toured=0;S.role="elder";tab="home";save();closeOv();render();askTour()}
 function askTour(){sheet(`<div class="okc">🎉</div><h1 class="center">設定好喇！</h1><p class="lead center">想唔想我教你點用？主頁得 2 個大掣，好易。我會逐個掣講解。</p><button class="cta" onclick="tour(0)">好，教我</button><button class="link" onclick="S.toured=1;save();closeOv()">遲啲先</button>`,{lock:1});say("設定好喇！想唔想我教你點用？")}
-const TOUR=[["#nextc","下一次食藥","呢度話你知下一次幾點食藥，同今日食咗幾多次。"],["#bFood","🍲 食得醒D","食飯之前撳呢度，影低碟餸，我話你知啱唔啱食（紅黃綠燈）。"],["#bMed","💊 夠鐘食藥","睇今日食咩藥。打開藥盒攞藥，會自動記低，唔使撳掣。"],["#bLock","👨‍👩‍👧 屋企人專區","呢個係俾屋企人用嘅，要撳住 1 秒，再輸入密碼先入到。"],["#readb","🔊 讀出嚟","唔想睇字？撳呢個，我用粵語讀俾你聽。見到 🔇 即係靜咗音，撳一下就會開返聲。"],["#helpb","💡 唔識用？","隨時撳呢個燈泡，我再逐個掣教你一次。每一頁都有。"]];
+const TOUR=[["#nextc","下一次食藥","呢度話你知下一次幾點食藥，同今日食咗幾多次。"],["#bFood","🍲 食得醒D","食飯之前撳呢度，影低碟餸，我話你知啱唔啱食（紅黃綠燈）。"],["#bMed","💊 夠鐘食藥","睇今日食咩藥。打開藥盒攞藥，會自動記低，唔使撳掣。"],["#bLock","👨‍👩‍👧 屋企人專區","呢個係俾屋企人用嘅，要撳住 1 秒，再輸入密碼先入到。"],["#readb","🔊 讀出嚟","呢個係聲音開關：🔊 即係有聲，我會用粵語讀俾你聽；撳一下變 🔇 就靜音，再撳就開返聲。"],["#helpb","💡 唔識用？","隨時撳呢個燈泡，我再逐個掣教你一次。每一頁都有。"]];
 function tour(i){i=i||0;closeOv();if(tab!="home"||S.role=="care"){S.role="elder";tab="home";save();render()}
 const st=TOUR[i];if(!st){S.toured=1;save();closeOv();toast("教完喇！有問題隨時撳 💡");try{speechSynthesis.cancel()}catch(e){}return}
 const el=$(st[0]);if(!el)return tour(i+1);el.scrollIntoView({block:"center"});
