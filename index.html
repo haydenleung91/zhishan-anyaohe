@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-HK"><head><meta charset="utf-8">
+<html lang="zh-HK"><head><meta charset="utf-8"><!-- UX-PASS-1 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@500;700;900&display=swap">
 <title>智膳 安藥盒</title>
@@ -121,6 +121,23 @@ input:focus,select:focus{border-color:var(--blue);outline:none}
  .wheel-wrap{display:flex;gap:8px;justify-content:center;align-items:center;background:var(--mint);border-radius:20px;padding:8px;margin:10px 0}.wheel-col{height:150px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;flex:1;max-width:100px;text-align:center;scrollbar-width:none;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(to bottom,transparent,black 28%,black 72%,transparent)}.wheel-col::-webkit-scrollbar{display:none}.wheel-col .wheel-pad{height:60px}.wheel-col .wheel-item{height:30px;line-height:30px;scroll-snap-align:center;font-size:1.1em;font-weight:700;color:var(--m);opacity:.45}.wheel-col .wheel-item.selected{color:var(--blue-d);opacity:1;font-size:1.25em;font-weight:900}.wheel-unit{font-weight:900;color:var(--m);font-size:.85em}.wheel-caption{text-align:center;color:var(--m);font-size:.82em;font-weight:700;margin:4px 0} .aib{display:inline-block;border-radius:99px;padding:2px 10px;font-size:.75em;font-weight:900;background:#5e5ce622;color:#5e5ce6;margin-top:4px}.aib.db{background:#3a9d5d22;color:#2b7a47}
 .bar.ai i{background:linear-gradient(90deg,#5e5ce6,var(--blue))}.nc small{display:block;font-size:.68em;color:var(--m);font-weight:700;margin-top:2px}
 a.link{text-decoration:none}.srcl{color:var(--blue);font-weight:700;text-decoration:none}
+
+/* UX-PASS-1：費茨（≥44px）、回饋迴圈、相似／共同區域、目標梯度、峰終 */
+button,label,a,summary,[onclick]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,label.big,label.cta,.chip,.nc{transition:transform .08s,filter .08s}
+button:not(:disabled):active,label.big:active,label.cta:active,.chip:active,.nc:active{transform:translateY(3px) scale(.98);filter:brightness(.95)}
+.link,.nback,.ghost,.seg button{min-height:48px}.sug button{min-height:44px}
+.sheet .x .spk{width:48px;height:48px}
+details>summary{min-height:52px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-weight:900;color:var(--blue);border:2px dashed #9cb9d4;border-radius:18px;background:var(--mint);list-style:none;padding:0 12px}details>summary::-webkit-details-marker{display:none}
+.del{position:absolute;top:-12px;right:-12px;width:44px;height:44px;border-radius:50%;border:4px solid var(--card);background:var(--r);color:#fff;font-weight:900;font-size:.9em;cursor:pointer;display:grid;place-items:center;padding:0}
+.cta.ghost2{background:var(--card);color:var(--blue-d);border:3px solid var(--blue);box-shadow:none;min-height:60px;font-size:1.1em}
+.sec2{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;padding:8px;background:var(--card);border-radius:22px;border:2px solid var(--line)}
+.sec2 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:80px;border:0;border-radius:16px;background:var(--mint);color:var(--blue-d);font-weight:900;font-size:.85em;cursor:pointer;text-align:center;line-height:1.2;padding:6px 4px}.sec2 b{font-size:1.7em;font-weight:400;line-height:1}
+.gp{display:flex;align-items:center;gap:10px;margin:8px 0 2px;flex-wrap:wrap}.gp b{font-size:.92em;color:var(--m);font-weight:900}
+.dots{display:flex;gap:6px}.dots i{width:24px;height:24px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-style:normal;font-size:13px;color:#fff;font-weight:900}.dots i.on{background:var(--g)}
+.okc.all{background:linear-gradient(135deg,#f6c445,#ee9c24);width:132px;height:132px;font-size:3.6em;animation:pop .5s}
+.toast{font-size:1.05em;padding:12px 22px;font-weight:800}
+.fixb{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;margin-top:6px;border:2px solid var(--line);border-radius:999px;background:var(--card);color:var(--blue);font-weight:900;font-size:.85em;cursor:pointer}
 </style></head><body>
 <div id="app"><main id="v"></main>
 <nav id="nav"></nav><div id="ov"></div></div>
@@ -165,9 +182,10 @@ function tg(k){sel=sel.includes(k)?sel.filter(x=>x!=k):[...sel,k];render()}
 
 let OA=0,OD=0;
 const esc=x=>String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-const hap=()=>{};
+const hap=p=>{try{navigator.vibrate&&navigator.vibrate(p||12)}catch(e){}};
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button,label.big,label.cta,.chip,.nc,summary'))hap(8)},{passive:true});
 function banner(ic,t,s){const e=document.createElement("div");e.className="ban";e.innerHTML=`<i>${ic}</i><div><b>${t}</b>${s}</div>`;$("#app").appendChild(e);hap([10,40,10]);setTimeout(()=>e.remove(),5000)}
-function toast(m){const o=document.createElement("div");o.className="toast";o.textContent=m;document.body.appendChild(o);setTimeout(()=>o.remove(),1600)}
+function toast(m){const o=document.createElement("div");o.className="toast";o.textContent=m;document.body.appendChild(o);setTimeout(()=>o.remove(),2200)}
 const sv=m=>{save();toast(m||"✓ 已儲存設定")};
 const td=new Date().toDateString();if(S.day!=td){S.taken={};S.missed={};S.day=td;save()}
 const snz={},shown={};
@@ -246,7 +264,7 @@ const algRed=a=>a.rows.some(r=>r.c=="r"&&(r.n=="致敏原"||/過敏/.test(r.n)))
 const vtx=a=>algRed(a)?"唔好食":LTX[a.w][2];
 
 /* ---------- 📚 資料庫配對：食物名（≥2字）喺餸名入面就算；1個字嘅別名要完全一樣 ---------- */
-const NZ=s=>String(s||"").toLowerCase().replace(/鷄/g,"雞").replace(/[\s（）()／/、，,·・]/g,"");
+const NZ=s=>String(s||"").replace(/[\uff01-\uff5e]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).toLowerCase().replace(/鷄/g,"雞").replace(/麪/g,"麵").replace(/[\s（）()／/、，,·・。.!！?？「」『』"'~～-]/g,"");
 const DBT=DB.f.map(r=>[r[0],...String(r[1]||"").split("、")].map(NZ).filter(Boolean));
 const DDT=DB.d.map(r=>[r[3],...String(r[4]||"").split("、")].map(NZ).filter(Boolean));
 const hitT=(names,terms)=>names.some(n=>terms.some(t=>t==n||(t.length>=2&&n.includes(t))));
@@ -311,7 +329,7 @@ const dl=dbLv({n:nm,ing,sf}),src={};Object.keys(dl).forEach(k=>{if(!lv[k]){lv[k]
 FOODS.push({n:nm,e:[...String(j.emoji||"🍽️")].slice(0,2).join(""),lv,v,lsrc:src,txt,sf:sf?1:0,nut:{sugar:sug,kcal:num(nut.kcal),sodium:num(nut.sodium)},kc:v.kc,tg:al,al:al.map(a=>ALN[a]),fat:isYes(j.fat)?1:0,dr:(Array.isArray(j.dr)?j.dr:[]).map(x=>String(x).slice(0,80)).filter(Boolean).slice(0,3),ing,ai:1});return FOODS.length-1}
 function assess(f){const L=f.lv||{},rows=[],notes=[],ks=S.conds.flatMap(c=>CI[c]||[]),show=ks.length?ks:["pu","gi","kc","ch"];
 const hiSug=!f.sf&&dbRows(f,1).some(r=>r[2]=="dm"&&r[6]=="CFS_L");
-show.forEach(k=>{const lv=L[k],e=lv&&EFF[k][lv];rows.push({n:GRADE[k].n,lv:lv||"未有資料",c:e&&ks.length?(k=="gi"&&hiSug&&e[0]=="g"?"y":e[0]):"",t:k=="gi"&&hiSug&&lv&&lv!="高"?"屬高糖食物：GI 唔高都唔代表可以多食，份量要細":(e?e[1]:f.ai?"AI 估算唔到，請參考下面資料庫提示":"資料庫未有呢項，待補")+(f.lsrc&&f.lsrc[k]?"（由資料庫材料推算）":"")})});
+show.forEach(k=>{const lv=L[k],e=lv&&EFF[k][lv];rows.push({n:GRADE[k].n,lv:lv||"未有資料",c:e&&ks.length?(k=="gi"&&hiSug&&e[0]=="g"?"y":e[0]):"",t:k=="gi"&&hiSug&&lv&&lv!="高"?"屬高糖食物：GI 唔高都唔代表可以多食，份量要細":(e?e[1]:f.ai&&!f.dbonly?"AI 估算唔到，請參考下面資料庫提示":"資料庫未有呢項，待補")+(f.lsrc&&f.lsrc[k]?"（由資料庫材料推算）":"")})});
 Object.entries(ALG).forEach(([c,[tg,nm]])=>{if(S.conds.includes(c)&&(f.tg||[]).includes(tg))rows.unshift({n:"致敏原",lv:"含"+nm.replace(/（.*）/,""),c:"r",t:`你對${nm}過敏，食咗可能有過敏反應，請唔好食`})});
 if(f.db&&(S.conds.includes("dm")||S.conds.includes("hbp")||S.conds.includes("chol")||!S.conds.length)&&!(f.db.l=="g"&&rows.some(r=>r.c&&r.c!="g")))notes.push([f.db.l,"三高資料庫："+f.db.t]);
 const per={};dbRows(f).forEach(r=>{per[r[2]]=(per[r[2]]||0)+1;if(per[r[2]]>2)return;
@@ -329,11 +347,12 @@ if(busy)return `${topBar(0)}<h1>${U.aiBusy?"🤖 AI 睇緊你碟餸…":"睇緊�
 if(U.res.length)return resultView();
 return `${topBar(1,"","foodHelp()")}<h1>食得醒D 🥢</h1><p class="sub">每碟餸影一張，影完撳「完成拍攝」</p>
 ${unclear?`<div class="alert">🤔 有張相睇唔清楚係咩餸<div style="display:flex;gap:8px;margin-top:10px"><label class="btn s" style="flex:1;text-align:center;margin:0">📸 再影${cam}</label><button class="btn o s" style="flex:1;margin:0" onclick="nameSheet()">⌨️ 手動輸入</button></div></div>`:""}
-<label class="big" style="flex-direction:column;height:${B.length?"16vh":"36vh"};min-height:${B.length?104:220}px;border-radius:60px;font-size:${B.length?1.7:2.4}em;gap:4px${B.length?";background:var(--blue);box-shadow:0 10px 0 var(--blue-d)":""}"><span style="font-size:1.4em">📸</span>${B.length?"再影一張":"影張餸相"}${cam}</label>
-${B.length?`<div class="card"><b>已影 ${B.length} 張</b><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">${B.map((b,k)=>`<div style="position:relative">${th(b)}<button aria-label="刪除呢張" onclick="U.batch.splice(${k},1);render()" style="position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;border:0;background:var(--r);color:#fff;font-weight:900;cursor:pointer">✕</button></div>`).join("")}</div></div>
-<button class="cta" onclick="analyze()" data-say="完成拍攝">✓ 完成拍攝，開始分析</button>`:""}
+${B.length?`<div class="card"><b>已影 ${B.length} 張</b><div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px">${B.map((b,k)=>`<div style="position:relative">${th(b)}<button class="del" aria-label="刪除呢張" onclick="U.batch.splice(${k},1);render();toast('已刪除一張')">✕</button></div>`).join("")}</div></div>
+<button class="cta" style="min-height:84px;font-size:1.4em" onclick="analyze()" data-say="完成拍攝">✓ 完成拍攝，開始分析</button>
+<label class="cta ghost2" data-say="再影一張">📸 再影一張${cam}</label>`
+:`<label class="big" style="flex-direction:column;height:36vh;min-height:220px;border-radius:60px;font-size:2.4em;gap:4px"><span style="font-size:1.4em">📸</span>影張餸相${cam}</label>`}
 <button class="link" onclick="nameSheet()">⌨️ 影唔到？手動輸入食物名稱</button>
-<details style="margin-top:8px"><summary data-say='揀餸'><small>示範用：揀餸（唔使影相）</small></summary><div class='grid' style='margin-top:10px'>${[0,1,2,3,4,5].map(i=>`<div class='chip' onclick='addFood(${i})'><span class='e'>${FOODS[i].e}</span>${FOODS[i].n}</div>`).join('')}</div><select data-say='更多餸菜' style='margin-top:14px' onchange="if(this.value!=='')addFood(+this.value)"><option value=''>更多餸菜（資料庫 ${FOODS.length} 款）…</option>${FOODS.slice(6).map((f,i)=>`<option value='${i+6}'>${f.e||''} ${f.n}</option>`).join('')}</select></details>`}
+<details style="margin-top:8px"><summary data-say='撳圖揀常見食物'>🍱 唔影相？撳圖揀常見食物</summary><div class='grid' style='margin-top:10px'>${[0,1,2,3,4,5].map(i=>`<div class='chip' onclick='addFood(${i})'><span class='e'>${FOODS[i].e}</span>${FOODS[i].n}</div>`).join('')}</div><select data-say='更多餸菜' style='margin-top:14px' onchange="if(this.value!=='')addFood(+this.value)"><option value=''>更多餸菜（資料庫 ${FOODS.length} 款）…</option>${FOODS.slice(6).map((f,i)=>`<option value='${i+6}'>${f.e||''} ${f.n}</option>`).join('')}</select></details>`}
 function addFood(i,src){if(U.fix!=null&&U.res[U.fix]){const x=U.res[U.fix];U.res[U.fix]={i,ph:x.ph,sim:0};U.fix=null;closeOv();render();sayResult();return toast("已改做："+FOODS[i].n)}
 U.batch.push({ph:null,i,src:src||"pick"});unclear=0;closeOv();render();toast("已加入："+FOODS[i].n)}
 function pic(inp){const fs=[...(inp.files||[])];if(!fs.length)return;unclear=0;let left=fs.length;
@@ -361,8 +380,9 @@ ${msg?`<div class="alert" style="color:var(--r)">${esc(msg)}</div>`:""}
 ${k&&dbHas(q)?`<button class="cta" style="background:var(--g);box-shadow:0 5px 0 #2b7a47" onclick="addDbFood('${qs}')">📚 用資料庫即時查「${esc(q)}」</button>`:""}
 ${k?(hits.length?`<p class="hint">撳一款加入：</p><div class="chips">${hits.map(([f,i])=>`<button class="nc sm" onclick="addFood(${i},'name')"><span class="e">${f.e}</span>${esc(f.n)}</button>`).join("")}</div>${AI?`<button class="link" onclick="${aq}">🤖 都唔係？問 AI 查「${esc(q)}」</button>`:""}`
 :(AI?`<button class="cta blue" onclick="${aq}">🤖 問 AI 查「${esc(q)}」</button>`:dbHas(q)?"":`<div class="alert">資料庫未有「${esc(q)}」。試吓其他叫法，例如「豬雜」、「白飯」。<br><small>屋企人喺設定連接 AI 帳戶之後，就可以查資料庫以外嘅食物。</small></div>`)):""}
+${k?"":`<p class="hint">或者直接撳一款常見食物：</p><div class="chips">${[0,1,2,3,4,5].map(i=>`<button class="nc sm" onclick="addFood(${i},'name')"><span class="e">${FOODS[i].e}</span>${esc(FOODS[i].n)}</button>`).join("")}</div>`}
 <button class="link" onclick="U.fix=null;closeOv()">取消</button>`)}
-function addDbFood(q){q=String(q||"").trim().slice(0,30);if(!q)return;FOODS.push({n:q,e:"📚",lv:{},tg:[],ai:1,dbonly:1});addFood(FOODS.length-1,"name")}
+function addDbFood(q){q=String(q||"").trim().slice(0,30);if(!q)return;const sf=SFRE.test(q);FOODS.push({n:q,e:"📚",lv:dbLv({n:q,sf}),sf,tg:[],ai:1,dbonly:1});addFood(FOODS.length-1,"name")}
 async function aiNameAsk(q){q=String(q||"").trim().slice(0,30);if(!q)return nameSheet("","請先打食物名稱");
 sheet(`<div class="center" style="font-size:3em;margin:8px 0">🤖</div><h1 class="center">問緊 AI…</h1><p class="lead center">查緊「${esc(q)}」</p><div class="bar ai"><i id="pb2"></i></div>`,{lock:1});setTimeout(()=>{const b=$("#pb2");if(b){b.style.transition="width 12s cubic-bezier(.1,.6,.3,1)";b.style.width="92%"}},50);
 try{const j=await aiJSON([{role:"user",content:foodPrompt(q)}]);if(isNo(j.food)||(!j.name&&!isYes(j.food)))return nameSheet(q,`AI 話「${q}」唔似食物，試吓其他叫法`);addFood(aiFood(await aiFill(j)),"name")}catch(e){nameSheet(q,"❌ "+e.message)}}
@@ -371,12 +391,11 @@ try{const j=await aiJSON([{role:"user",content:foodPrompt(q)}]);if(isNo(j.food)|
 function resultView(){const R=U.res.map((x,k)=>({...x,k,f:FOODS[x.i],a:assess(FOODS[x.i])})),w=R.some(x=>x.a.w=="r")?"r":R.some(x=>x.a.w=="y")?"y":"g",K={r:"bad",y:"warn",g:"ok"};
 return `${topBar(1,"sayResult()","foodHelp()")}<div class="center"><div class="lamp ${w}" aria-hidden="true">${({r:"✕",y:"!",g:"✓"})[w]}</div><h1 style="font-size:2.6em">${R.some(x=>x.a.w=="r"&&algRed(x.a))?"唔好食":LTX[w][2]}</h1>${R.length>1?`<p class="sub">${R.length} 碟餸，以風險最高嗰碟為準</p>`:""}</div>
 ${R.map(dishCard).join("")}
-<button class="cta blue" onclick="detailSheet()">📊 睇食物詳細指標</button>
-<button class="cta" onclick="U.batch=[];U.res=[];go('home')">知道喇</button>
-<div style="display:flex"><button class="link" onclick="shareCare()">📲 話畀屋企人知</button><button class="link" onclick="U.batch=[];U.res=[];go('diet')">📸 再影過</button></div>
+<button class="cta" style="min-height:80px;font-size:1.4em" onclick="U.batch=[];U.res=[];go('home');toast('✓ 已記低今次飲食')">知道喇</button>
+<div class="sec2"><button onclick="detailSheet()"><b>📊</b>詳細指標</button><button onclick="shareCare()"><b>📲</b>話畀屋企人知</button><button onclick="U.batch=[];U.res=[];go('diet')"><b>📸</b>再影過</button></div>
 ${U.aiSec?`<p class="hint center">⏱ ${esc(aiName_())}（${esc(S.ai.model||(AIP[S.ai.p]||{}).m||"")}）用咗 ${U.aiSec} 秒分析</p>`:""}<p class="hint">📚 標示嘅提示來自資料庫（${DB.f.length} 樣食物、${DB.d.length} 條藥物規則，來源見「詳細指標」）。⚠️ 嘌呤／GI／熱量／膽固醇分級係草稿標準，待營養師及醫生審核。建議只供參考，唔可以代替醫生或藥劑師意見。</p>`}
 function dishCard(x){const a=x.a,C={r:"var(--r)",y:"var(--w)",g:"var(--g)","":"var(--m)"};
-return `<div class="card" style="border-left:10px solid ${C[a.w]}"><div class="row" style="gap:12px">${x.ph?`<img src="${x.ph}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:`<span style="font-size:2.4em">${x.f.e}</span>`}<div style="flex:1"><b style="font-size:1.25em">${esc(x.f.n)}</b>${x.sim?`<br><small>示範識別（隨機配對）</small>`:""}${x.f.dbonly?`<br><span class="aib db">📚 資料庫查詢</span>`:x.f.ai||x.ai?`<br><span class="aib">🤖 AI 識別${x.f.ai?"・數值係估算":""}</span>`:""}${x.f.sf?`<br><span class="aib db">📝 包裝寫住：無糖</span>`:""}${x.f.txt?`<br><small>📝 讀到嘅字：${esc(x.f.txt.slice(0,80))}${x.f.txt.length>80?"…":""}</small>`:""}${x.f.nut&&x.f.nut.sugar!=null?`<br><small>營養標籤：糖 ${x.f.nut.sugar} 克／100${x.f.nut.kcal!=null?`，能量 ${x.f.nut.kcal} 千卡`:""}${x.f.nut.sodium!=null?`，鈉 ${x.f.nut.sodium} 毫克`:""}</small>`:""}${(x.f.ing||[]).length?`<br><small>AI 對應資料庫：${x.f.ing.map(esc).join("、")}</small>`:""}${x.ph||x.f.ai?`<br><button class="link" style="display:inline;width:auto;padding:4px 0;font-size:.85em" onclick="U.fix=${x.k};nameSheet()">唔係呢樣？改</button>`:""}</div><span class="badge ${a.w=="g"?"":a.w}" style="font-size:1em;padding:6px 12px">${vtx(a)}</span></div>
+return `<div class="card" style="border-left:10px solid ${C[a.w]}"><div class="row" style="gap:12px">${x.ph?`<img src="${x.ph}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:`<span style="font-size:2.4em">${x.f.e}</span>`}<div style="flex:1"><b style="font-size:1.25em">${esc(x.f.n)}</b>${x.sim?`<br><small>示範識別（隨機配對）</small>`:""}${x.f.dbonly?`<br><span class="aib db">📚 資料庫查詢</span>`:x.f.ai||x.ai?`<br><span class="aib">🤖 AI 識別${x.f.ai?"・數值係估算":""}</span>`:""}${x.f.sf?`<br><span class="aib db">📝 包裝寫住：無糖</span>`:""}${x.f.txt?`<br><small>📝 讀到嘅字：${esc(x.f.txt.slice(0,80))}${x.f.txt.length>80?"…":""}</small>`:""}${x.f.nut&&x.f.nut.sugar!=null?`<br><small>營養標籤：糖 ${x.f.nut.sugar} 克／100${x.f.nut.kcal!=null?`，能量 ${x.f.nut.kcal} 千卡`:""}${x.f.nut.sodium!=null?`，鈉 ${x.f.nut.sodium} 毫克`:""}</small>`:""}${(x.f.ing||[]).length?`<br><small>AI 對應資料庫：${x.f.ing.map(esc).join("、")}</small>`:""}${x.ph||x.f.ai?`<br><button class="fixb" onclick="U.fix=${x.k};nameSheet()">✏️ 唔係呢樣？改</button>`:""}</div><span class="badge ${a.w=="g"?"":a.w}" style="font-size:1em;padding:6px 12px">${vtx(a)}</span></div>
 ${a.rows.length||a.notes.length?`<div class="list" style="margin-top:8px">${a.rows.map(r=>`<div class="nr"><span class="ld ${r.c}"></span><span class="m">${r.n}<small>${esc(r.t)}</small></span><span class="badge ${r.c==""?"m":r.c=="g"?"":r.c}">${esc(r.lv)}</span></div>`).join("")}${a.notes.map(n=>`<div class="nr"><span class="ld ${n[0]}"></span><span class="m" style="font-weight:600;font-size:.9em">${esc(n[1])}</span></div>`).join("")}</div>`:""}</div>`}
 function detailSheet(){sheet(`<h1>食物詳細指標</h1><p class="hint">分級係<b>草稿標準，待營養師及醫生審核</b>，未係正式專業標準。</p>
 ${U.res.some(x=>FOODS[x.i].ai&&!FOODS[x.i].dbonly)?`<div class="tip">🤖 有「AI 估算」嘅數值係 AI 估出嚟，分級再由 App 按下面草稿標準計，準確度未經驗證。</div>`:""}
@@ -415,27 +434,27 @@ const lateOf=t=>{const d=new Date();return d.getHours()*60+d.getMinutes()-(+t.sl
 
 function home(){const nx=nextT(),d=new Date(),h=d.getHours(),g=h<12?["早晨呀","☀️"]:h<18?["午安呀","🌤️"]:["晚上好呀","🌙"],[n,tot]=prog();
 return`<div class="hh"><span class="date">${d.getMonth()+1}月${d.getDate()}日 星期${WD[d.getDay()]}</span><span class="hb"><button class="spk" id="readb" aria-label="${spkL()}" onclick="if(voiceTog())readHome()">${spkI()}</button><button class="spk" id="helpb" aria-label="教我點用" onclick="tour(0)">💡</button></span></div>
-<h1 style="font-size:2.5em;margin-top:2vh">${g[0]}${S.nick?`，<br>${esc(S.nick)}`:""}！${g[1]}</h1><p class="sub" id="nextc" style="font-size:1.25em">${nx?`下餐食藥：${nx.l} ${hz(nx.t)}`:"今日啲藥食晒喇 ✅"}${tot?`<br><small>今日食咗 ${n} / ${tot} 次</small>`:""}</p>
+<h1 style="font-size:2.5em;margin-top:2vh">${g[0]}${S.nick?`，<br>${esc(S.nick)}`:""}！${g[1]}</h1><p class="sub" id="nextc" style="font-size:1.25em">${nx?`下餐食藥：${nx.l} ${hz(nx.t)}`:"今日啲藥食晒喇 ✅"}</p>${tot?`<div class="gp"><div class="dots" aria-hidden="true">${Array.from({length:tot},(_,k)=>`<i class="${k<n?"on":""}">${k<n?"✓":""}</i>`).join("")}</div><b>今日食咗 ${n} / ${tot} 次${n>=tot?" 🎉":n?`，仲有 ${tot-n} 次`:""}</b></div>`:""}
 <button class="big" id="bFood" onclick="U.batch=[];U.res=[];busy=0;unclear=0;go('diet')"><span>🍲</span>食得醒D</button>
 <button class="big b" id="bMed" onclick="go('pill')"><span>💊</span>夠鐘食藥</button>
 <button class="btn o s lp" id="bLock" style="display:block;margin:20px auto 0;font-size:1.05em" onpointerdown="lpS(this)" onpointerup="lpE(this)" onpointerleave="lpE(this)" onpointercancel="lpE(this)" oncontextmenu="return false" onclick="if(!LPD)toast('要長按一下先入到屋企人專區㗎')">👨‍👩‍👧 屋企人專區 <small>（長按）</small></button>`}
 function tray(big,mode){const on=boxSlots(),nx=nextBox();return `<div class="${big?"tbig":""}"><div class="tray">${on.map(t=>{const st=boxDone(t.t)?"done":(mode=="miss"&&nx&&nx.t==t.t)?"miss":(nx&&nx.t==t.t)?"now":"";return `<div class="slot ${st}">${st=="done"?"✓":st=="now"?"<i>👇</i>💊":st=="miss"?"<i>⚠️</i>💊":""}</div>`}).join("")}<div class="slot go">外出<br>小格</div></div><div class="tray-l">${on.map(t=>`<span>${tsh(t)}</span>`).join("")}<span class="go"></span></div></div>`}
 function pill(){const [n,tot]=prog(),nb=nextBox(),ij=injToday().filter(t=>!injDone(t.t));
-return `${topBar(1,"readPill()","medHelp()")}<h1>夠鐘食藥</h1>${tray(1)}
+return `${topBar(1,"readPill()","medHelp()")}<h1>夠鐘食藥</h1>${tray(1)}${tot?`<div class="gp"><div class="dots" aria-hidden="true">${Array.from({length:tot},(_,k)=>`<i class="${k<n?"on":""}">${k<n?"✓":""}</i>`).join("")}</div><b>今日食咗 ${n} / ${tot} 次${n>=tot?" 🎉":n?`，仲有 ${tot-n} 次`:""}</b></div>`:""}
 ${nb?`<p class="lead" style="margin-top:18px">下次</p><div style="font-size:1.75em;font-weight:900;line-height:1.2">${nb.l} · ${hz(nb.t)}</div><div style="margin:10px 0">${medPills(S.meds.length?boxAt(tIdx(nb.t)):[])}</div>
 <div class="alert" style="background:var(--mint);color:var(--t)">📦 打開藥盒攞走藥，就會<b>自動記低</b>，唔使撳掣。</div>
-<button class="btn b" onclick="boxOpen('${nb.t}')">（示範）模擬開蓋取藥</button>
+<button class="cta blue" onclick="boxOpen('${nb.t}')">📦（示範）模擬開蓋取藥</button>
 <button class="link" onclick="confirmTake('${nb.t}')">外出用咗外出小格？撳呢度記低</button>`:""}
 ${ij.map(t=>`<div class="card"><b style="font-size:1.15em">💉 打針提醒 · ${t.l} ${hz(t.t)}</b><div style="margin:8px 0">${medPills(injAt(tIdx(t.t)))}</div><small>針劑唔放藥盒，打完自己撳一下</small><button class="cta" onclick="injTake('${t.t}')">💉 我打咗針</button></div>`).join("")}
 ${!nb&&!ij.length?`<div class="center"><div class="okc">✓</div><h1>今日啲藥<br>食晒喇 🎉</h1><p class="lead">記得飲多杯水呀</p></div>`:""}
-<div class="grow"></div><div class="progress"><i style="width:${tot?n/tot*100:0}%"></i></div><p class="hint">今日完成 ${n} / ${tot} 次</p>
+<div class="grow"></div>
 ${!nb&&!ij.length?`<button class="cta blue" onclick="go('home')">返首頁</button>`:""}`}
 // 智能藥盒（模擬）：硬件未完成。「開蓋＋偵測到藥已被取走」＝自動記為已服藥，唔使長者再確認
 function boxOpen(t,late){closeOv();const s=late||lateOf(t)?"遲服":"按時";S.taken[t]=s;S.log.push({d:dd(),t,n:(boxAt(tIdx(t)).map(m=>m.n).join("、")||"藥物")+"（藥盒自動記錄）",s});save();render();doneSheet("📦 藥盒偵測到已取藥","已經自動記低")}
 function injTake(t,late){closeOv();const s=late||lateOf(t)?"遲服":"按時";S.taken[t+"i"]=s;S.log.push({d:dd(),t,n:injAt(tIdx(t)).map(m=>m.n).join("、")+"（打針）",s});save();render();doneSheet("💉 已記低打咗針","")}
 function confirmTake(t){const it=S.times.find(x=>x.t==t);sheet(`<h1>食咗${it.l}嘅藥？</h1><p class="lead">${hz(t)}。對一對藥丸個樣。</p><div style="margin:12px 0">${medPills(S.meds.length?boxAt(tIdx(t)):[])}</div><button class="cta" onclick="take('${t}')">✓ 確認食咗</button><button class="link" onclick="closeOv()">未食，返去</button>`);say(`食咗${it.l}嘅藥？`)}
 function take(t,late){closeOv();const s=late||lateOf(t)?"遲服":"按時";S.taken[t]=s;S.log.push({d:dd(),t,n:(boxAt(tIdx(t)).map(m=>m.n).join("、")||"藥物")+"（手動記錄）",s});save();render();doneSheet("好叻！已經記低","")}
-function doneSheet(h,sub){const [n,tot]=prog();sheet(`<div class="okc">✓</div><h1 class="center">${h}</h1><p class="lead center">${sub?sub+"。":""}今日完成 ${n} / ${tot} 次${tot&&n==tot?"，全部完成 🎉":""}</p><button class="cta" onclick="closeOv()">好</button>`);say(tot&&n==tot?"好叻！今日啲藥食齊晒喇。":"好叻，已經記低。")}
+function doneSheet(h,sub){const [n,tot]=prog(),all=tot&&n>=tot;sheet(all?`<div class="okc all">🎉</div><h1 class="center">今日啲藥<br>食齊晒！</h1><p class="lead center">${h.replace(/^\S+\s/,"")}。好叻呀，聽日繼續 💪</p><button class="cta" onclick="closeOv()">好</button>`:`<div class="okc">✓</div><h1 class="center">${h}</h1><p class="lead center">${sub?sub+"。":""}今日完成 ${n} / ${tot} 次${tot?`，仲有 ${tot-n} 次就完成今日`:""}</p><button class="cta" onclick="closeOv()">好</button>`);say(tot&&n==tot?"好叻！今日啲藥食齊晒喇。":"好叻，已經記低。")}
 function readPill(){const nb=nextBox(),ij=injToday().filter(t=>!injDone(t.t));say(nb?`下次，${nb.l}，${hz(nb.t)}，食${boxAt(tIdx(nb.t)).map(mu).join("同")||"藥"}。打開藥盒攞藥，就會自動記低。`:ij.length?`記得打針，${ij[0].l}。`:"今日啲藥食晒喇。")}
 
 /* ---------- 提醒：提早提醒 → 準時提醒 → 超時未食通知家屬 ---------- */
