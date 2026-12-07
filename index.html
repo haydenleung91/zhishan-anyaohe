@@ -138,6 +138,7 @@ details>summary{min-height:52px;display:flex;align-items:center;justify-content:
 .okc.all{background:linear-gradient(135deg,#f6c445,#ee9c24);width:132px;height:132px;font-size:3.6em;animation:pop .5s}
 .toast{font-size:1.05em;padding:12px 22px;font-weight:800}
 .fixb{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;margin-top:6px;border:2px solid var(--line);border-radius:999px;background:var(--card);color:var(--blue);font-weight:900;font-size:.85em;cursor:pointer}
+.bot{display:inline-block;animation:botb 1.6s ease-in-out infinite}.bot .eye{transform-box:fill-box;transform-origin:center;animation:blink 3.2s infinite}@keyframes botb{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}@media (prefers-reduced-motion:reduce){.bot,.bot .eye{animation:none}}
 </style></head><body>
 <div id="app"><main id="v"></main>
 <nav id="nav"></nav><div id="ov"></div></div>
@@ -280,6 +281,8 @@ qwen:{n:"通義千問",e:"☁️",tip:"阿里雲國際版",url:"https://dashscop
 gemini:{n:"Gemini",e:"✨",tip:"Google・識睇相",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",m:"gemini-3.8-flash",k:"https://aistudio.google.com/apikey"},
 openrouter:{n:"OpenRouter",e:"🔀",tip:"一個 Key 用多款 AI",url:"https://openrouter.ai/api/v1/chat/completions",m:"deepseek/deepseek-v4.1-flash",k:"https://openrouter.ai/keys"},
 custom:{n:"自訂",e:"⚙️",tip:"OpenAI 相容服務",url:"",m:"",k:""}};
+/* Q 版機械人（AI 幫手） */
+const BOT=`<svg class="bot" viewBox="0 0 120 120" width="104" height="104" aria-hidden="true"><line x1="60" y1="10" x2="60" y2="24" stroke="#1f2430" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="10" r="7" fill="#EF9A22" stroke="#1f2430" stroke-width="3"/><rect x="10" y="50" width="12" height="26" rx="6" fill="#7FB3E6" stroke="#1f2430" stroke-width="3"/><rect x="98" y="50" width="12" height="26" rx="6" fill="#7FB3E6" stroke="#1f2430" stroke-width="3"/><rect x="18" y="24" width="84" height="78" rx="30" fill="#FFF4E2" stroke="#1f2430" stroke-width="4"/><rect x="28" y="38" width="64" height="46" rx="20" fill="#2B3A55"/><ellipse class="eye" cx="46" cy="59" rx="8" ry="10" fill="#fff"/><ellipse class="eye" cx="74" cy="59" rx="8" ry="10" fill="#fff"/><circle cx="48.5" cy="55" r="3" fill="#2B3A55"/><circle cx="76.5" cy="55" r="3" fill="#2B3A55"/><path d="M52 73 Q60 80 68 73" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="30" cy="90" rx="7" ry="4.5" fill="#F7A6A0"/><ellipse cx="90" cy="90" rx="7" ry="4.5" fill="#F7A6A0"/></svg>`;
 /* ---------- 🏫 團隊後端（IT 組負責）：AI Key 只放喺後端，長者唔使設定 ----------
    SRV.url 留空 = 用返上面嘅「自備 API Key」做法；填咗後端網址 = 長者打開就用得。
    後端要提供：POST /auth/device → {token,expires_in}；POST /ai/chat（Bearer token）→ OpenAI 相容回覆；額度用完回 429。詳見 BACKEND_API.md */
@@ -365,7 +368,7 @@ const all=[...rows.map(r=>r.c),...notes.map(n=>n[0])],w=all.includes("r")?"r":al
 /* ---------- 食得醒D：連續影多張 → 完成拍攝 → 分析 ---------- */
 function diet(){const B=U.batch,cam=`<input type='file' accept='image/*' capture='environment' multiple hidden onchange='pic(this)'>`,
 th=b=>b.ph?`<img src="${b.ph}" alt="" style="width:76px;height:76px;border-radius:16px;object-fit:cover;display:block">`:`<div style="width:76px;height:76px;border-radius:16px;background:var(--bg);display:grid;place-items:center;font-size:2em">${FOODS[b.i].e}</div>`;
-if(busy)return `${topBar(0)}<h1>${U.aiBusy?"🤖 AI 睇緊你碟餸…":"睇緊你碟餸…"}</h1><div class="card"><div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">${B.map(th).join("")}</div><p class="sub center" style="margin-top:10px">對比你嘅病同你食緊嘅藥${U.aiBusy?"，大約要十幾秒":""}</p><div class="bar ${U.aiBusy?"ai":""}"><i id="pb"></i></div></div>`;
+if(busy)return `${topBar(0)}${U.aiBusy?`<div class="center" style="margin:4px 0 -6px">${BOT}</div>`:""}<h1${U.aiBusy?' class="center"':""}>${U.aiBusy?"AI 睇緊你碟餸…":"睇緊你碟餸…"}</h1><div class="card"><div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">${B.map(th).join("")}</div><p class="sub center" style="margin-top:10px">對比你嘅病同你食緊嘅藥${U.aiBusy?"，大約要十幾秒":""}</p><div class="bar ${U.aiBusy?"ai":""}"><i id="pb"></i></div></div>`;
 if(U.res.length)return resultView();
 return `${topBar(1,"","foodHelp()")}<h1>食得醒D 🥢</h1><p class="sub">每碟餸影一張，影完撳「完成拍攝」</p>${srvOn()&&!ownAI()&&aiOn()?`<p class="hint">🎁 ${S.srvld==dd()&&S.srvleft!=null?`今日免費 AI 分析仲有 <b>${S.srvleft}</b> 次`:"每日有免費 AI 分析次數"}</p>`:""}
 ${unclear?`<div class="alert">🤔 有張相睇唔清楚係咩餸<div style="display:flex;gap:8px;margin-top:10px"><label class="btn s" style="flex:1;text-align:center;margin:0">📸 再影${cam}</label><button class="btn o s" style="flex:1;margin:0" onclick="nameSheet()">⌨️ 手動輸入</button></div></div>`:""}
@@ -398,17 +401,22 @@ if(nBad||err)toast(`有 ${U.batch.length+nBad-res.length} 張認唔到，已略�
 U.res=res;U.aiSec=useAI?((Date.now()-t0)/1000).toFixed(1):0;
 U.res.forEach(x=>{const f=FOODS[x.i],a=assess(f);S.dlog.push({d:dd(),t:new Date().toTimeString().slice(0,5),n:f.n,w:a.w});if(a.w=="r")notify(`${S.nick||"長者"}想食「${f.n}」，系統判斷係紅燈`,"food")});
 S.dlog=S.dlog.slice(-20);save();render();sayResult()}
+/* 撳「搵」：資料庫內置食物 → 資料庫規則 → 相近食物 → AI（自動揀，唔使長者揀） */
+function nameFind(q){const N=s=>String(s).replace(/鷄/g,"雞").replace(/\s/g,""),k=N(q||"");if(!k)return nameSheet("","請先打食物名稱");
+const ex=FOODS.findIndex(f=>!f.ai&&N(f.n)==k);if(ex>=0)return addFood(ex,"name");
+if(dbHas(q))return addDbFood(String(q).trim());
+const near=FOODS.some(f=>!f.ai&&(N(f.n).includes(k)||k.includes(N(f.n))));if(near)return nameSheet(q);
+if(aiOn())return aiNameAsk(String(q).trim());return nameSheet(q)}
 function nameSheet(q,msg){const N=s=>String(s).replace(/鷄/g,"雞").replace(/\s/g,""),k=q?N(q):"",hits=k?FOODS.map((f,i)=>[f,i]).filter(([f])=>!f.ai&&(N(f.n).includes(k)||k.includes(N(f.n)))).slice(0,6):[],AI=aiOn(),qs=esc(String(q||"").replace(/['"\\<>&]/g,"")),aq=`aiNameAsk($('#fq').value||'${qs}')`;
-sheet(`<h1>${U.fix!=null?"改做邊樣餸？":"輸入食物名稱"}</h1><p class="lead">打個名，系統會喺食物資料庫搵${AI?"；搵唔到可以問 AI":""}</p><div class="field"><input id="fq" value="${esc(q||"")}" placeholder="例如：豬雜、白飯" onkeydown="if(event.key=='Enter')nameSheet(this.value)"></div><button class="cta blue" onclick="nameSheet($('#fq').value)">🔍 搵</button>
+sheet(`<h1>${U.fix!=null?"改做邊樣餸？":"輸入食物名稱"}</h1><p class="lead">打個名撳「搵」：資料庫有就即刻話你知${AI?"；冇就自動問 AI":""}</p><div class="field"><input id="fq" value="${esc(q||"")}" placeholder="例如：豬雜、白飯" onkeydown="if(event.key=='Enter')nameFind(this.value)"></div><button class="cta blue" onclick="nameFind($('#fq').value)">🔍 搵</button>
 ${msg?`<div class="alert" style="color:var(--r)">${esc(msg)}</div>`:""}
-${k&&dbHas(q)?`<button class="cta" style="background:var(--g);box-shadow:0 5px 0 #2b7a47" onclick="addDbFood('${qs}')">📚 用資料庫即時查「${esc(q)}」</button>`:""}
 ${k?(hits.length?`<p class="hint">撳一款加入：</p><div class="chips">${hits.map(([f,i])=>`<button class="nc sm" onclick="addFood(${i},'name')"><span class="e">${f.e}</span>${esc(f.n)}</button>`).join("")}</div>${AI?`<button class="link" onclick="${aq}">🤖 都唔係？問 AI 查「${esc(q)}」</button>`:""}`
 :(AI?`<button class="cta blue" onclick="${aq}">🤖 問 AI 查「${esc(q)}」</button>`:dbHas(q)?"":`<div class="alert">資料庫未有「${esc(q)}」。試吓其他叫法，例如「豬雜」、「白飯」。<br><small>${srvOn()?"AI 暫時用唔到（冇網或者今日次數用晒），遲啲可以再試。":"屋企人喺設定連接 AI 帳戶之後，就可以查資料庫以外嘅食物。"}</small></div>`)):""}
 ${k?"":`<p class="hint">或者直接撳一款常見食物：</p><div class="chips">${[0,1,2,3,4,5].map(i=>`<button class="nc sm" onclick="addFood(${i},'name')"><span class="e">${FOODS[i].e}</span>${esc(FOODS[i].n)}</button>`).join("")}</div>`}
 <button class="link" onclick="U.fix=null;closeOv()">取消</button>`)}
 function addDbFood(q){q=String(q||"").trim().slice(0,30);if(!q)return;const sf=SFRE.test(q);FOODS.push({n:q,e:"📚",lv:dbLv({n:q,sf}),sf,tg:[],ai:1,dbonly:1});addFood(FOODS.length-1,"name")}
 async function aiNameAsk(q){q=String(q||"").trim().slice(0,30);if(!q)return nameSheet("","請先打食物名稱");
-sheet(`<div class="center" style="font-size:3em;margin:8px 0">🤖</div><h1 class="center">問緊 AI…</h1><p class="lead center">查緊「${esc(q)}」</p><div class="bar ai"><i id="pb2"></i></div>`,{lock:1});setTimeout(()=>{const b=$("#pb2");if(b){b.style.transition="width 12s cubic-bezier(.1,.6,.3,1)";b.style.width="92%"}},50);
+sheet(`<div class="center" style="margin:8px 0">${BOT}</div><h1 class="center">問緊 AI…</h1><p class="lead center">查緊「${esc(q)}」</p><div class="bar ai"><i id="pb2"></i></div>`,{lock:1});setTimeout(()=>{const b=$("#pb2");if(b){b.style.transition="width 12s cubic-bezier(.1,.6,.3,1)";b.style.width="92%"}},50);
 try{const j=await aiJSON([{role:"user",content:foodPrompt(q)}]);if(isNo(j.food)||(!j.name&&!isYes(j.food)))return nameSheet(q,`AI 話「${q}」唔似食物，試吓其他叫法`);addFood(aiFood(await aiFill(j)),"name")}catch(e){nameSheet(q,"❌ "+e.message)}}
 
 /* ---------- 結果頁：每碟都顯示指標等級＋具體影響 ---------- */
@@ -514,7 +522,7 @@ function welcome(){return `<div class="grow" style="display:flex;flex-direction:
 function startSetup(n){if(!S.aiSeen&&!srvOn())aiLogin(n);else window[n]()}
 function aiLogin(next){U.ain=next||"";U.aid={...S.ai};U.aitest=0;aiSheet()}
 function aiSheet(msg,err){const A=U.aid,P=AIP[A.p]||AIP.deepseek,set=U.ain==="";
-sheet(`<div class="center" style="font-size:3em;margin:6px 0">🤖</div><h1>${set?(srvOn()?"自備 AI Key（進階）":"AI 帳戶"):"連接你嘅 AI 帳戶"}</h1>
+sheet(`<div class="center" style="margin:6px 0">${BOT}</div><h1>${set?(srvOn()?"自備 AI Key（進階）":"AI 帳戶"):"連接你嘅 AI 帳戶"}</h1>
 ${S.ai.ok?`<div class="tip" style="background:#e3f4e8;color:#1f6b3b">✅ 已連接 ${esc(aiName_())}${S.ai.model?"（"+esc(S.ai.model)+"）":""}</div>`:""}
 ${srvOn()?`<div class="tip" style="background:#e3f4e8;color:#1f6b3b">✅ 已經用緊${SRV.name}（每日有免費次數），長者唔使設定。</div>`:""}<p class="lead">${srvOn()?"填咗自己嘅 AI Key，就唔受每日免費次數限制；費用由你個 AI 帳戶扣。":"影相認餸、讀藥盒標籤、查資料庫冇嘅食物，都會用你自己嘅 AI 帳戶去做。"}</p>
 <div class="field"><b>① 揀 AI</b><div class="chips">${Object.entries(AIP).map(([k,p])=>`<button class="nc sm ${A.p==k?"on":""}" aria-pressed="${A.p==k}" onclick="U.aid.p='${k}';U.aid.model='';aiSheet()"><span class="e">${p.e}</span>${p.n}<small>${p.tip}</small></button>`).join("")}</div></div>
@@ -552,7 +560,7 @@ const OCRS=[{n:"Amlodipine",dn:5,du:"mg",fr:"d1"},{n:"Metformin",dn:500,du:"mg",
 const MEDP=`呢張係藥盒或者藥袋標籤。只抄標籤上面寫明嘅資料，唔好估，睇唔清就填 null。只回覆一個 JSON object，格式同下面例子一樣（例子數值只係示範）：
 {"n":"Metformin","dn":500,"du":"mg","fr":"d2","lk":"白色圓粒","u":"降糖藥"}
 欄位意思：n＝藥名（照標籤寫，英文學名優先）；dn＝每次劑量數字；du＝mg、mcg、g、ml、IU、粒、片 其中一個；fr＝d1（每日1次）、d2（每日2次）、d3（每日3次）、d4（每日4次）、am（每朝1次）、pm（每晚1次）、bed（睡前1次）、qd（隔日1次）、w1（每星期1次）其中一個，標籤冇寫就 null；lk＝藥物外觀（標籤有寫先填，冇就 ""）；u＝用途類別，例如 降血壓藥、降糖藥、痛風藥、降膽固醇藥、控糖針，唔肯定就 ""。`;
-async function ocrMed(inp){const f=inp.files&&inp.files[0];if(!f)return;const AI=aiOn();sheet(`<div class="center" style="font-size:3em;margin-top:10px">${AI?"🤖":"🔍"}</div><h1 class="center">${AI?"AI 讀緊藥盒標籤…":"識別緊藥盒標籤…"}</h1><p class="lead center">藥名、劑量、食幾多次</p>`,{lock:1});
+async function ocrMed(inp){const f=inp.files&&inp.files[0];if(!f)return;const AI=aiOn();sheet(`<div class="center" style="font-size:3em;margin-top:10px">${AI?BOT:"🔍"}</div><h1 class="center">${AI?"AI 讀緊藥盒標籤…":"識別緊藥盒標籤…"}</h1><p class="lead center">藥名、劑量、食幾多次</p>`,{lock:1});
 if(!AI){if(srvOn())return medEntry(U.from,"AI 暫時用唔到（冇網或者今日次數用晒），請用手動錄入");return setTimeout(()=>medForm({...OCRS[OCRi++%OCRS.length],ocr:1}),1200)}
 const t1=Date.now();try{const j=await aiJSON(imgMsg(MEDP,await fileData(f)));U.ocrSec=((Date.now()-t1)/1000).toFixed(1);if(!j||!j.n)return medEntry(U.from,"AI 睇唔到藥名，請影清楚啲，或者用手動錄入");
 const fr=FR.some(x=>x[0]==j.fr&&!["qh","dx"].includes(x[0]))?j.fr:null,du=UNITS.includes(j.du)?j.du:"mg",dn=num(j.dn),sl=(FR.find(x=>x[0]==(fr||"d1"))||FR[0])[2];
