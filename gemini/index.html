@@ -244,11 +244,11 @@ if(!Array.isArray(S.ntf))S.ntf=[];if(!S.pre)S.pre=15;
 if(!Array.isArray(S.meal))S.meal=DEF.meal.map(x=>({...x}));if(S.sz==null)S.sz=S.big?1:0;if(!S.ec.ch)S.ec.ch="both";if(!Array.isArray(S.share))S.share=[];
 
 /* ---------- 食物指標分級 ----------
-   ⚠️ 草稿標準，待營養師及醫生審核。以下分界同每款食物嘅等級都未經專業確認，唔可以當正式標準。
+   分界參考：嘌呤 Pennington & Spungen (2010)；GI Atkinson et al. (2008)；熱量、膽固醇 美國 FDA 營養標籤指引（每份 ≤5% 每日參考值為低、≥20% 為高；膽固醇每日參考值 300 mg；熱量每份 100 卡中等、400 卡或以上高）。≥300 mg 即一份已達全日參考值，列為「很高」。待藥劑師及營養師審核是否適合長者。
    痛風睇嘌呤、糖尿病睇 GI 升糖指數、心血管睇熱量同膽固醇。 */
-const GRADE={pu:{n:"嘌呤",u:"mg/100g",r:"低 <50｜中 50–150｜高 >150"},gi:{n:"升糖指數 GI",u:"",r:"低 ≤55｜中 56–69｜高 ≥70"},kc:{n:"熱量",u:"kcal/份",r:"低 <100｜中 100–250｜高 >250"},ch:{n:"膽固醇",u:"mg/份",r:"低 <50｜中 50–149｜高 ≥150"}};
+const GRADE={pu:{n:"嘌呤",u:"mg/100g",r:"低 <50｜中 50–150｜高 >150"},gi:{n:"升糖指數 GI",u:"",r:"低 ≤55｜中 56–69｜高 ≥70"},kc:{n:"熱量",u:"kcal/份",r:"低 <100｜中 100–399｜高 ≥400（FDA）"},ch:{n:"膽固醇",u:"mg/份",r:"低 ≤15｜中 16–59｜高 ≥60｜很高 ≥300（FDA）"}};
 // 每款食物嘅等級（草稿）：冇資料就唔填，畫面顯示「未有資料」，唔好估
-const LVQ={"蒜蓉蝦":{pu:"高",gi:"低",kc:"低",ch:"高"},"白灼菜心":{pu:"低",gi:"低",kc:"低",ch:"低"},"白飯一碗":{pu:"低",gi:"高",kc:"中",ch:"低"},"煎蛋":{pu:"低",gi:"低",kc:"低",ch:"高"},"花生醬多士":{pu:"低",gi:"中",kc:"高",ch:"中"},"紅燒豬雜":{pu:"高",gi:"低",kc:"高",ch:"很高"},"動物內臟":{pu:"高"},"魚卵":{pu:"高"},"白麵包":{gi:"高"}};
+const LVQ={"蒜蓉蝦":{pu:"高",gi:"低",kc:"低",ch:"高"},"白灼菜心":{pu:"低",gi:"低",kc:"低",ch:"低"},"白飯一碗":{pu:"低",gi:"高",kc:"中",ch:"低"},"煎蛋":{pu:"低",gi:"低",kc:"低",ch:"高"},"花生醬多士":{pu:"低",gi:"中",kc:"中",ch:"中"},"紅燒豬雜":{pu:"高",gi:"低",kc:"中",ch:"很高"},"動物內臟":{pu:"高"},"魚卵":{pu:"高"},"白麵包":{gi:"高"}};
 // 麩質：含小麥製品（麵包、麵條、蛋糕等）
 ["花生醬多士","蛋糕","糕點","烘焙品","即食麵"].forEach(n=>{const f=FOODS.find(x=>x.n==n);if(f){f.tg=[...f.tg,"gluten"];f.al=[...(f.al||[]),"麩質"]}});
 [["白麵包","🍞"],["雲吞麵","🍜"],["叉燒包","🥟"]].forEach(([n,e])=>FOODS.push({n,e,cat:"穀物",tg:["gluten"],al:["麩質"]}));
@@ -322,8 +322,8 @@ const fileData=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Im
 const imgMsg=(txt,d)=>[{role:"user",content:[{type:"text",text:txt},{type:"image_url",image_url:{url:d}}]}];
 const num=v=>{if(v==null||v==="")return null;if(typeof v=="number")return isFinite(v)?v:null;const m=String(v).replace(/,/g,"").match(/-?\d+(\.\d+)?/);return m?+m[0]:null};
 const isNo=v=>v===false||/^(false|no|否|唔係|不是)$/i.test(String(v).trim()),isYes=v=>v===true||/^(true|yes|是|係)$/i.test(String(v).trim());
-/* AI 只俾數值，分級仍然由 App 用草稿標準計 */
-const LVL={pu:v=>v<50?"低":v<=150?"中":"高",gi:v=>v<=55?"低":v<70?"中":"高",kc:v=>v<100?"低":v<=250?"中":"高",ch:v=>v<50?"低":v<150?"中":"高"};
+/* AI 只俾數值，分級仍然由 App 按上面嘅標準計 */
+const LVL={pu:v=>v<50?"低":v<=150?"中":"高",gi:v=>v<=55?"低":v<70?"中":"高",kc:v=>v<100?"低":v<400?"中":"高",ch:v=>v<=15?"低":v<60?"中":v<300?"高":"很高"};
 function foodPrompt(q){return `你係香港長者飲食助手。${q?`食物名稱：「${q}」。`:"請睇呢張相入面嘅餸菜（只認最主要嗰碟）。"}
 ${q?"":`第一步：逐字讀晒相入面所有字，包括包裝、標籤、餐牌上面嘅細字、角落嘅小標誌（例如「無糖」「低糖」「少甜」「低鈉」「低脂」「走甜」）同營養標籤數字，全部寫入 txt。
 第二步：拆開每一個組成部分（例如外層朱古力、內餡、脆絲／酥皮、醬汁），諗清楚每部分係咩做（例如 Kunafa 脆絲＝小麥麵粉；威化＝小麥），連隱藏材料都要放入 ing。
@@ -424,12 +424,12 @@ return `${topBar(1,"sayResult()","foodHelp()")}<div class="center"><div class="l
 ${R.map(dishCard).join("")}
 <button class="cta" style="min-height:80px;font-size:1.4em" onclick="U.batch=[];U.res=[];go('home');toast('✓ 已記低今次飲食')">知道喇</button>
 <div class="sec2"><button onclick="detailSheet()"><b>📊</b>詳細指標</button><button onclick="shareCare()"><b>📲</b>話畀屋企人知</button><button onclick="U.batch=[];U.res=[];go('diet')"><b>📸</b>再影過</button></div>
-${U.aiSec?`<p class="hint center">⏱ ${esc(aiName_())}${ownAI()?`（${esc(S.ai.model||(AIP[S.ai.p]||{}).m||"")}）`:""} 用咗 ${U.aiSec} 秒分析</p>`:""}<p class="hint">📚 標示嘅提示來自資料庫（${DB.f.length} 樣食物、${DB.d.length} 條藥物規則，來源見「詳細指標」）。⚠️ 嘌呤／GI／熱量／膽固醇分級係草稿標準，待營養師及醫生審核。建議只供參考，唔可以代替醫生或藥劑師意見。</p>`}
+${U.aiSec?`<p class="hint center">⏱ ${esc(aiName_())}${ownAI()?`（${esc(S.ai.model||(AIP[S.ai.p]||{}).m||"")}）`:""} 用咗 ${U.aiSec} 秒分析</p>`:""}<p class="hint">📚 標示嘅提示來自資料庫（${DB.f.length} 樣食物、${DB.d.length} 條藥物規則，來源見「詳細指標」）。⚠️ 指標分級參考文獻同美國 FDA 指引，待藥劑師及營養師審核是否適合長者。建議只供參考，唔可以代替醫生或藥劑師意見。</p>`}
 function dishCard(x){const a=x.a,C={r:"var(--r)",y:"var(--w)",g:"var(--g)","":"var(--m)"};
 return `<div class="card" style="border-left:10px solid ${C[a.w]}"><div class="row" style="gap:12px">${x.ph?`<img src="${x.ph}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:`<span style="font-size:2.4em">${x.f.e}</span>`}<div style="flex:1"><b style="font-size:1.25em">${esc(x.f.n)}</b>${x.sim?`<br><small>示範識別（隨機配對）</small>`:""}${x.f.dbonly?`<br><span class="aib db">📚 資料庫查詢</span>`:x.f.ai||x.ai?`<br><span class="aib">🤖 AI 識別</span> ${!x.f.ai?`<span class="aib db">📚 數據來自資料庫</span>`:Object.keys(x.f.lsrc||{}).length?`<span class="aib db">📚 部分數據來自資料庫</span> <span class="aib">其餘 AI 估算</span>`:`<span class="aib">數據由 AI 估算</span>`}`:""}${x.f.sf?`<br><span class="aib db">📝 包裝寫住：無糖</span>`:""}${x.f.txt?`<br><small>📝 讀到嘅字：${esc(x.f.txt.slice(0,80))}${x.f.txt.length>80?"…":""}</small>`:""}${x.f.nut&&x.f.nut.sugar!=null?`<br><small>營養標籤：糖 ${x.f.nut.sugar} 克／100${x.f.nut.kcal!=null?`，能量 ${x.f.nut.kcal} 千卡`:""}${x.f.nut.sodium!=null?`，鈉 ${x.f.nut.sodium} 毫克`:""}</small>`:""}${(x.f.ing||[]).length?`<br><small>AI 對應資料庫：${x.f.ing.map(esc).join("、")}</small>`:""}${x.ph||x.f.ai?`<br><button class="fixb" onclick="U.fix=${x.k};nameSheet()">✏️ 唔係呢樣？改</button>`:""}</div><span class="badge ${a.w=="g"?"":a.w}" style="font-size:1em;padding:6px 12px">${vtx(a)}</span></div>
 ${a.rows.length||a.notes.length?`<div class="list" style="margin-top:8px">${a.rows.map(r=>`<div class="nr"><span class="ld ${r.c}"></span><span class="m">${r.n}<small>${esc(r.t)}</small></span><span class="badge ${r.c==""?"m":r.c=="g"?"":r.c}">${esc(r.lv)}</span></div>`).join("")}${a.notes.map(n=>`<div class="nr"><span class="ld ${n[0]}"></span><span class="m" style="font-weight:600;font-size:.9em">${esc(n[1])}</span></div>`).join("")}</div>`:""}</div>`}
-function detailSheet(){sheet(`<h1>食物詳細指標</h1><p class="hint">分級係<b>草稿標準，待營養師及醫生審核</b>，未係正式專業標準。</p>
-${U.res.some(x=>FOODS[x.i].ai&&!FOODS[x.i].dbonly)?`<div class="tip">🤖 有「AI 估算」嘅數值係 AI 估出嚟，分級再由 App 按下面草稿標準計，準確度未經驗證。</div>`:""}
+function detailSheet(){sheet(`<h1>食物詳細指標</h1><p class="hint">分級參考：嘌呤 Pennington &amp; Spungen (2010)、GI Atkinson et al. (2008)、熱量同膽固醇 美國 FDA 營養標籤指引；<b>待藥劑師及營養師審核</b>是否適合長者。</p>
+${U.res.some(x=>FOODS[x.i].ai&&!FOODS[x.i].dbonly)?`<div class="tip">🤖 有「AI 估算」嘅數值係 AI 估出嚟，分級再由 App 按下面標準計，準確度未經驗證。</div>`:""}
 ${U.res.map(x=>{const f=FOODS[x.i],L=f.lv||{};return `<div class="card"><b style="font-size:1.15em">${f.e} ${esc(f.n)}</b>${f.ai&&!f.dbonly?` <span class="aib">AI 估算</span>`:""}${["pu","gi","kc","ch"].map(k=>`<div class="row" style="margin:6px 0"><span>${GRADE[k].n}${f.v&&f.v[k]!=null?`<br><small>約 ${f.v[k]} ${GRADE[k].u}</small>`:""}</span><b>${L[k]||"未有資料"}</b></div>`).join("")}<div class="row" style="margin:6px 0"><span>致敏原</span><b>${(f.al||[]).join("、")||"冇列明"}</b></div>${f.db?`<small>三高資料庫：${esc(f.db.t)}</small>`:""}</div>`}).join("")}
 ${(()=>{const ks=new Set();U.res.forEach(x=>{const f=FOODS[x.i];dbRows(f).forEach(r=>ks.add(r[6]));dbDrug(f).forEach(o=>ks.add(o.d[8]))});return ks.size?`<h2>📚 資料庫來源</h2><div class="list">${[...ks].map(k=>`<div class="nr"><a class="m srcl" href="${DB.s[k][1]}" target="_blank" rel="noopener">${esc(DB.s[k][0])} ↗</a></div>`).join("")}</div>`:""})()}
 <h2>分級點樣分（草稿）</h2><div class="list">${Object.values(GRADE).map(g=>`<div class="nr"><span class="m">${g.n}${g.u?`<small>${g.u}</small>`:""}</span><small>${g.r}</small></div>`).join("")}</div>
