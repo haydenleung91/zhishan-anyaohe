@@ -4,7 +4,7 @@ cd "$(dirname "$0")" || exit 1
 JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
 bad=0
 for f in index.html gemini/index.html; do
-  for t in buttons change-time change-schedule reminders food english upgrade; do
+  for t in buttons change-time change-schedule reminders food english upgrade ai-errors; do
     out=$("$JSC" tests/$t.js -- "$f" 2>&1); echo "$out"
     echo "$out" | grep -q '，0 個失敗' || bad=1
   done

@@ -85,7 +85,7 @@ Access-Control-Allow-Methods: POST, OPTIONS
 
 ## 4. 要留意
 
-1. **地區**：Gemini 等服務喺香港可能用唔到，後端伺服器（或者 Cloudflare 對外嘅節點）要喺 AI 公司支援嘅地區。
+1. **地區**：Gemini API 未開放畀香港（Google 官方名單：https://ai.google.dev/gemini-api/docs/available-regions ）。Google 建議名單以外嘅地區用 Google Cloud 嘅 Gemini Enterprise Agent Platform。想快啲做到，可以先用 DeepSeek 或者通義千問。唔好用 VPN 繞過地區限制，可能違反條款，條 Key 亦隨時被停。
 2. **免費額度係全部用家共用**：要計清楚試行人數 × 每日次數會唔會超出 AI 公司嘅免費上限。
 3. **私隱**：相片（包括藥袋，可能有病人姓名）會經後端傳去 AI 公司。
    - 後端唔好儲存相片同 AI 內容（log 只記次數同時間）。
