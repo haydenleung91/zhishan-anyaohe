@@ -1,10 +1,10 @@
 /* ---------- 🤖 AI 帳戶：用家自己嘅 API Key（OpenAI 相容 chat/completions），Key 只存本機 ---------- */
 const AIP0={deepseek:{n:"DeepSeek",e:"🐋",tip:"推薦・平・識睇相",url:"https://api.deepseek.com/chat/completions",m:"deepseek-flash",k:"https://platform.deepseek.com/api_keys"},
 qwen:{n:"通義千問",e:"☁️",tip:"阿里雲國際版",url:"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",m:"qwen3-vl-plus",k:"https://www.alibabacloud.com/help/zh/model-studio/get-api-key"},
-gemini:{n:"Gemini",e:"✨",tip:"Google・識睇相",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",m:"gemini-3.8-flash",k:"https://aistudio.google.com/apikey"},
+gemini:{n:"Gemini",e:"✨",tip:"香港暫時用唔到",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",m:"gemini-3.8-flash",k:"https://aistudio.google.com/apikey"},
 openrouter:{n:"OpenRouter",e:"🔀",tip:"一個 Key 用多款 AI",url:"https://openrouter.ai/api/v1/chat/completions",m:"deepseek/deepseek-v4.1-flash",k:"https://openrouter.ai/keys"},
 custom:{n:"自訂",e:"⚙️",tip:"OpenAI 相容服務",url:"",m:"",k:""}};
-const AIP=VAR=="gemini"?{gemini:{...AIP0.gemini,tip:"推薦・Google・識睇相"},...Object.fromEntries(Object.entries(AIP0).filter(e=>e[0]!="gemini"))}:AIP0;
+const AIP=VAR=="gemini"?{gemini:AIP0.gemini,...Object.fromEntries(Object.entries(AIP0).filter(e=>e[0]!="gemini"))}:AIP0;
 /* Q 版機械人（AI 幫手） */
 const BOT=`<svg class="bot" viewBox="0 0 120 120" width="104" height="104" aria-hidden="true"><line x1="60" y1="10" x2="60" y2="24" stroke="#1f2430" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="10" r="7" fill="#EF9A22" stroke="#1f2430" stroke-width="3"/><rect x="10" y="50" width="12" height="26" rx="6" fill="#7FB3E6" stroke="#1f2430" stroke-width="3"/><rect x="98" y="50" width="12" height="26" rx="6" fill="#7FB3E6" stroke="#1f2430" stroke-width="3"/><rect x="18" y="24" width="84" height="78" rx="30" fill="#FFF4E2" stroke="#1f2430" stroke-width="4"/><rect x="28" y="38" width="64" height="46" rx="20" fill="#2B3A55"/><ellipse class="eye" cx="46" cy="59" rx="8" ry="10" fill="#fff"/><ellipse class="eye" cx="74" cy="59" rx="8" ry="10" fill="#fff"/><circle cx="48.5" cy="55" r="3" fill="#2B3A55"/><circle cx="76.5" cy="55" r="3" fill="#2B3A55"/><path d="M52 73 Q60 80 68 73" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="30" cy="90" rx="7" ry="4.5" fill="#F7A6A0"/><ellipse cx="90" cy="90" rx="7" ry="4.5" fill="#F7A6A0"/></svg>`;
 /* ---------- 🏫 團隊後端（IT 組負責）：AI Key 只放喺後端，長者唔使設定 ----------
@@ -34,7 +34,8 @@ async function aiCall(msgs,o){o=o||{};if(!o.cfg&&!ownAI()&&srvOn())return srvCal
 try{r=await fetch(url,{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+A.key},body:JSON.stringify(Object.assign({model,messages:msgs,temperature:.2,max_tokens:o.max||900},/^gemini/i.test(model)?{reasoning_effort:"low"}:{}))})}
 catch(e){clearTimeout(tm);throw new Error(e.name=="AbortError"?"AI 回覆太慢，請再試":"連唔到 AI，請檢查網絡（或者呢個服務唔畀網頁直接連）")}
 clearTimeout(tm);let j={};try{j=await r.json()}catch(e){}
-if(!r.ok){const m=j.error&&(j.error.message||j.error)||"";if(/location is not supported|not available in your (country|region)/i.test(String(m)))throw new Error("呢個 AI 唔支援你而家所在地區（例如香港），可能要開 VPN 或改用其他 AI");throw new Error(({400:"AI 唔接受呢個請求（模型可能唔識睇相）",401:"API Key 唔啱，請檢查",402:"AI 帳戶餘額唔夠，請先增值",403:"呢個 Key 冇權限用呢個模型",404:"網址或者模型名稱唔啱",429:"用得太密或者額度用晒，遲啲再試"})[r.status]||("AI 出錯（"+r.status+"）"+String(m).slice(0,60)))}
+if(!r.ok){/* Google 嘅錯誤外面多一層 [ ]；Key 唔啱佢用 400，唔係 401 */if(Array.isArray(j))j=j[0]||{};const m=String(j.error&&(j.error.message||j.error)||"");
+if(/location is not supported|not available in your (country|region)/i.test(m))throw new Error(P.n+" 未開放畀香港用，唔係你個 Key 有問題。請改用 DeepSeek 或者通義千問");if(/api key|auth key|ACCESS_TOKEN_TYPE/i.test(m))throw new Error("API Key 唔啱，請檢查有冇貼漏字，或者開過條新 Key");throw new Error(({400:"AI 唔接受呢個請求（模型可能唔識睇相）",401:"API Key 唔啱，請檢查",402:"AI 帳戶餘額唔夠，請先增值",403:"呢個 Key 冇權限用呢個模型",404:"網址或者模型名稱唔啱",429:"用得太密或者額度用晒，遲啲再試"})[r.status]||("AI 出錯（"+r.status+"）"+String(m).slice(0,60)))}
 return aiText(j)}
 function pickJSON(t){t=String(t||"").replace(/<think>[\s\S]*?<\/think>/g,"").replace(/```(?:json)?/gi,"").replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
 const C=[];for(let i=0;i<t.length;i++){if(t[i]!="{")continue;let d=0,q=0;for(let k=i;k<t.length;k++){const ch=t[k];if(q){if(ch=="\\")k++;else if(ch=='"')q=0;continue}if(ch=='"')q=1;else if(ch=="{")d++;else if(ch=="}"&&--d==0){C.push(t.slice(i,k+1));break}}}
