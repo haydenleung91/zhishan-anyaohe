@@ -1,0 +1,25 @@
+{
+ "name": "智膳 安藥盒（Gemini 版）",
+ "short_name": "安藥盒",
+ "lang": "zh-HK",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#fbf6e8",
+ "theme_color": "#fbf6e8",
+ "icons": [
+  {
+   "src": "../icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "../icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
