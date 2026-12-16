@@ -1,6 +1,6 @@
 # 智膳 安藥盒：後端 AI 接駁說明（俾 IT 組）
 
-App 前端已經準備好。後端整好之後，只需要改一行就會生效：喺 `index.html`（同 `gemini/index.html`）搵：
+App 前端已經準備好。後端整好之後，只需要改一行就會生效：喺 `js/ai.js` 搵（主版同 Gemini 版共用，改一次就得）：
 
 ```js
 const SRV={url:"",name:"智膳 AI"};
